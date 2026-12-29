@@ -131,5 +131,9 @@ def test_requirements_variants_and_gradle_declarations_are_discovered(tmp_path):
     assert "pytest>=8" in labels
     assert "ruff>=0.5" in labels
     assert "org.example:core:1.2.3" in labels
-    assert "org.example:testkit:2.0.0" not in labels
+    assert "org.example:testkit:2.0.0" in labels
+
+    testkit = next(node for node in graph.nodes
+                   if node.label == "org.example:testkit:2.0.0")
+    assert testkit.properties["scope"] == "testImplementation"
 
