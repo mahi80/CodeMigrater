@@ -90,3 +90,12 @@ def test_governance_report_api_requires_baseline_and_current_together():
     })
     assert response.status_code == 400
     assert "must be supplied together" in response.json()["detail"]
+
+
+def test_consolidated_governance_report_keeps_policy_warnings_indeterminate():
+    report = build_governance_report(
+        snapshot("current"), {"rules": [{"id": "future-rule", "kind": "not-yet-supported"}]}
+    )
+    assert report["status"] == "indeterminate"
+    assert report["sections"]["architecture_policy"]["passed"] is True
+    assert report["sections"]["architecture_policy"]["findings"][0]["severity"] == "warning"
