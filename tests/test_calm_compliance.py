@@ -93,3 +93,19 @@ def test_many_to_one_node_mapping_is_rejected_as_ambiguous():
     assert report["summary"]["mapped_nodes"] == 0
     assert report["mapping_errors"][0]["reason"] == "ambiguous_many_to_one_mapping"
     assert report["expected_connections"][0]["status"] == "not_evaluable_unmapped"
+
+
+def test_matching_declared_interface_ids_are_reported_without_claiming_protocol_compatibility():
+    graph = discovered(runtime=True)
+    graph.relationships[0].properties = {
+        "source_interfaces": ["https"],
+        "destination_interfaces": ["orders-api"],
+    }
+    report = compare_with_calm_baseline(
+        graph, calm_baseline(),
+        {"gateway": "svc-gateway", "orders": "svc-orders"},
+    )
+    connection = report["expected_connections"][0]
+    assert connection["interface_status"] == "declared_interface_ids_match"
+    assert connection["matched_runtime_relationship_id"] == "edge-1"
+    assert report["summary"]["interface_verified_connections"] == 1
