@@ -36,10 +36,10 @@ This is the implementation backlog for the coding bot. Work through the phases i
 - [ ] Validate schema version, node/relation types, identifiers, references and required fields; produce actionable path-level diagnostics (duplicate IDs and common relationship/interface references are checked; full release schema verification remains).
 - [ ] Expand semantic checks beyond JSON Schema (duplicate IDs and dangling `composed-of` references are implemented; invalid composition semantics, all relationship variants and policy constraints remain).
 - [ ] Preserve unknown vendor extensions safely and round-trip supported CALM documents without silently dropping data (detached lossless document copy implemented; semantic graph round-trip not implemented).
-- [ ] Map discovered source evidence to CALM nodes/relationships only where evidence justifies the mapping; do not infer runtime connectivity from static imports.
+- [x] Add explicit CALM-ID to discovered-node mapping for baseline comparison; reject ambiguous many-to-one mappings and keep static imports separate from runtime evidence. (Automatic source-to-CALM matching remains intentionally unsupported.)
 - [x] Implement deterministic baseline-vs-current snapshot drift reports for added/removed/changed nodes and relationships, with before/after values and provenance (interfaces and semantic impact classification remain future work).
-- [ ] Classify drift by severity and evidence; support explicit, auditable baseline selection and machine-readable JSON output.
-- [ ] Add golden CALM fixtures, invalid-document fixtures, round-trip tests and expanded drift regression tests.
+- [ ] Classify drift by severity and evidence; support explicit, auditable baseline selection and machine-readable JSON output. (Deterministic JSON snapshot comparison exists; severity classification and baseline registry/approval workflow remain.)
+- [ ] Add golden CALM fixtures, invalid-document fixtures, round-trip tests and expanded drift regression tests. (Focused importer, semantic, interface-evidence and API regression tests added; full golden release-schema corpus remains.)
 
 **Acceptance criteria**
 
@@ -112,6 +112,15 @@ This is the implementation backlog for the coding bot. Work through the phases i
 - [ ] AI/LLM-assisted modernization recommendations or code transformation agents. If introduced, they must be advisory, sandboxed, evidence-linked and subject to deterministic policy gates and human approval.
 - [ ] Automated source-code rewriting or migration execution.
 - [ ] Claims of full language coverage, complete SAST/SCA/DAST, production certification or universal cloud graph compatibility without corresponding tests and evidence.
+
+## Governance implementation update
+
+- CALM baseline comparison reports explicit node mappings, expected `connects` relationships, mapping errors and unmapped/unevaluable states.
+- Runtime connectivity requires relationship provenance with `origin="runtime"`; static imports do not satisfy the expected connection.
+- Optional runtime relationship properties `source_interfaces` and `destination_interfaces` are compared with CALM endpoint interface IDs. Missing evidence, mismatches and matching identifiers are distinct. Matching identifiers do not prove protocol/schema compatibility.
+- Many-to-one CALM-to-discovered mappings are treated as ambiguous and excluded from evaluation.
+- Deterministic policy rules now support `require_node_type` and `forbid_relationship_type` in addition to existing dependency, test-file and source-count rules.
+- Focused tests cover interface evidence, ambiguous mappings and architecture policy gates. Latest GitHub Actions runs are pending; acceptance is not complete until they pass.
 
 ## Bot progress log
 
