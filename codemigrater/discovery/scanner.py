@@ -49,6 +49,7 @@ def scan_repository(root_path: str | Path, *, max_files: int = 5000,
     root = Path(root_path).expanduser().resolve(strict=True)
     if not root.is_dir():
         raise DiscoveryError("Repository root must be a directory")
+    graph_id = "repo:" + hashlib.sha256(str(root).encode()).hexdigest()[:16]
     files = list(_iter_files(root, max_files))
     relative_paths = {p: p.relative_to(root).as_posix() for p in files}
     nodes: list[GraphNode] = []
@@ -67,7 +68,7 @@ def scan_repository(root_path: str | Path, *, max_files: int = 5000,
             warnings.append(f"Could not read {rel}: {exc.__class__.__name__}")
             continue
         language = SUPPORTED[path.suffix.lower()]
-        file_id = "file:" + hashlib.sha256(rel.encode()).hexdigest()[:20]
+        file_id = "file:" + graph_id + ":" + hashlib.sha256(rel.encode()).hexdigest()[:20]
         file_ids[path] = file_id
         nodes.append(GraphNode(id=file_id, type="source_file", label=path.name,
             properties={"path": rel, "language": language, "loc": len(content.splitlines())},
@@ -96,19 +97,18 @@ def scan_repository(root_path: str | Path, *, max_files: int = 5000,
         target_id = file_ids.get(target_path) if target_path else None
         rel_id = hashlib.sha256(f"{source_id}|{specifier}|{line}".encode()).hexdigest()[:24]
         relationships.append(GraphRelationship(id="rel:" + rel_id, source_id=source_id,
-            target_id=target_id or "external:" + hashlib.sha256(specifier.encode()).hexdigest()[:20],
+            target_id=target_id or "external:" + graph_id + ":" + hashlib.sha256(specifier.encode()).hexdigest()[:20],
             type="imports" if target_id else "references_external",
             properties={"specifier": specifier, "resolved": bool(target_id)},
             provenance=[Provenance(file_path=relative_paths[source_path], line=line,
                                    evidence_type="static_import_pattern", confidence=0.85)]))
         if not target_id:
-            external_id = "external:" + hashlib.sha256(specifier.encode()).hexdigest()[:20]
+            external_id = "external:" + graph_id + ":" + hashlib.sha256(specifier.encode()).hexdigest()[:20]
             if not any(n.id == external_id for n in nodes):
                 nodes.append(GraphNode(id=external_id, type="external_dependency", label=specifier,
                     properties={"specifier": specifier},
                     provenance=[Provenance(file_path=relative_paths[source_path], line=line,
                                            evidence_type="static_import_pattern", confidence=0.85)]))
-    graph_id = "repo:" + hashlib.sha256(str(root).encode()).hexdigest()[:16]
     seed = "|".join(sorted(n.id for n in nodes)) + "|" + "|".join(sorted(r.id for r in relationships))
     return GraphSnapshot(graph_id=graph_id, snapshot_id=hashlib.sha256(seed.encode()).hexdigest()[:24],
                          source=str(root), nodes=nodes, relationships=relationships, warnings=warnings)
