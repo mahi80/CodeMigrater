@@ -149,3 +149,29 @@ def test_calm_compare_endpoint_reports_static_edges_as_unverified():
     })
     assert response.status_code == 200
     assert response.json()["expected_connections"][0]["status"] == "not_verified"
+
+
+def test_architecture_drift_api_applies_policy_classification():
+    from codemigrater.models import GraphNode, GraphSnapshot
+    baseline = GraphSnapshot(
+        graph_id="repo:drift-api", snapshot_id="base", source="fixture://base",
+        nodes=[GraphNode(id="db", type="database", label="Primary DB")],
+        relationships=[],
+    )
+    current = GraphSnapshot(
+        graph_id="repo:drift-api", snapshot_id="head", source="fixture://head",
+        nodes=[], relationships=[],
+    )
+    response = TestClient(app).post("/v1/architecture/drift", json={
+        "baseline": baseline.model_dump(mode="json"),
+        "current": current.model_dump(mode="json"),
+        "policy": {"drift_rules": [{
+            "id": "DB-REMOVED", "entity_kind": "nodes",
+            "change_kind": "removed", "entity_type": "database",
+            "severity": "critical",
+        }]},
+    })
+    assert response.status_code == 200
+    report = response.json()
+    assert report["nodes"]["removed"][0]["severity"] == "critical"
+    assert report["nodes"]["removed"][0]["severity_rule"] == "DB-REMOVED"
