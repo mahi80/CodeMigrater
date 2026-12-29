@@ -23,6 +23,12 @@ class GremlinSnapshotStore:
         self._client.close()
 
     def write_snapshot(self, snapshot: GraphSnapshot) -> None:
+        # Keep the Gremlin projection current per graph identity. PostgreSQL retains
+        # immutable historical snapshots; old edges for this graph are replaced.
+        self._client.submit(
+            "g.E().has('graph_id', gid).drop().iterate()",
+            bindings={"gid": snapshot.graph_id},
+        ).all().result()
         self._client.submit(
             """g.V().has('CM_Snapshot','id',sid).fold()
                .coalesce(unfold(),addV('CM_Snapshot').property('id',sid))
@@ -37,10 +43,11 @@ class GremlinSnapshotStore:
                 """g.V().has('CM_Node','id',nid).fold()
                    .coalesce(unfold(),addV('CM_Node').property('id',nid))
                    .property('node_type',nt).property('label',label)
-                   .property('snapshot_id',sid).property('properties',props).iterate()""",
+                   .property('snapshot_id',sid).property('graph_id',gid)
+                   .property('properties',props).iterate()""",
                 bindings={"nid": node.id, "nt": node.type, "label": node.label,
                           "sid": snapshot.snapshot_id,
-                          "props": json.dumps(node.properties, separators=(",", ":"))},
+                          "props": json.dumps(node.properties, separators=(",", ":")), "gid": snapshot.graph_id},
             ).all().result()
         for rel in snapshot.relationships:
             self._client.submit(
@@ -48,8 +55,9 @@ class GremlinSnapshotStore:
                    g.V().has('CM_Node','id',src).as('s')
                     .V().has('CM_Node','id',dst).addE('CM_REL').from('s')
                     .property('id',rid).property('relationship_type',rt)
-                    .property('snapshot_id',sid).property('properties',props).iterate()""",
+                    .property('snapshot_id',sid).property('graph_id',gid)
+                    .property('properties',props).iterate()""",
                 bindings={"rid": rel.id, "src": rel.source_id, "dst": rel.target_id,
-                          "rt": rel.type, "sid": snapshot.snapshot_id,
+                          "rt": rel.type, "sid": snapshot.snapshot_id, "gid": snapshot.graph_id,
                           "props": json.dumps(rel.properties, separators=(",", ":"))},
             ).all().result()
