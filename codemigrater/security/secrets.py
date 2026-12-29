@@ -9,7 +9,8 @@ from pydantic import BaseModel
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", "dist", "build",
              "target", "coverage", ".pytest_cache"}
 TEXT_SUFFIXES = {".py", ".java", ".ts", ".tsx", ".js", ".jsx", ".json", ".yaml", ".yml",
-                 ".toml", ".ini", ".cfg", ".conf", ".properties", ".env", ".txt", ".sh", ".sql"}
+                 ".toml", ".ini", ".cfg", ".conf", ".properties", ".env", ".txt", ".sh", ".sql",
+                 ".pem", ".key", ".md", ".rst", ".xml"}
 PATTERNS = [
     ("SEC-SECRET-AWS", "critical", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
     ("SEC-SECRET-GITHUB", "high", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,}\b")),
@@ -43,7 +44,7 @@ def scan_secrets(root_path: str | Path, *, max_files: int = 10000,
         dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not (Path(current) / d).is_symlink())
         for name in sorted(names):
             path = Path(current) / name
-            if path.is_symlink() or (path.suffix.lower() not in TEXT_SUFFIXES and name != ".env"):
+            if path.is_symlink() or (path.suffix.lower() not in TEXT_SUFFIXES and not name.startswith(".env")):
                 continue
             scanned += 1
             if scanned > max_files:
