@@ -18,3 +18,20 @@ The adapter targets a Gremlin Server-compatible endpoint. It replaces the curren
 ## Consistency
 
 The two stores are not a distributed transaction. PostgreSQL is the durable source of snapshot payloads; Gremlin is a rebuildable projection. Production orchestration should record projection status and retry Gremlin writes from PostgreSQL after transient failures. PostgreSQL replacement of a snapshot's normalized rows is transactional; Gremlin is a replaceable projection and must never be treated as the system of record.
+
+
+## Reconciliation and rebuild
+
+PostgreSQL stores the durable snapshot history. Gremlin represents the latest known projection for each `graph_id`. Reconciliation selects the newest PostgreSQL snapshot per graph identity (ordered by `created_at`, then `snapshot_id`) and replaces that graph's Gremlin projection.
+
+Configure both `CODEMIGRATER_POSTGRES_DSN` and `CODEMIGRATER_GREMLIN_URL`, then run:
+
+```bash
+codemigrater reconcile-gremlin --dry-run
+codemigrater reconcile-gremlin
+codemigrater reconcile-gremlin --graph-id "repo:payments"
+```
+
+The dry run reads PostgreSQL and reports how many graph identities would be selected; it does not connect to or modify Gremlin. A normal run continues across graph identities when one projection fails, reports failed graph IDs, and exits non-zero if any failed. Re-running is safe because each graph projection is replaced from the selected durable snapshot.
+
+This operation is not a distributed transaction and does not provide an atomic whole-graph swap. During a failed projection, a graph may be partially populated until the next successful reconciliation. Run reconciliation after Gremlin data loss, deployment changes, or detected projection inconsistency.
