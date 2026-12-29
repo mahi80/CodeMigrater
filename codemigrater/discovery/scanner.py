@@ -1,5 +1,6 @@
 """Read-only, bounded source discovery. No discovered code is executed."""
 from __future__ import annotations
+import ast
 import hashlib
 import json
 import os
@@ -43,6 +44,22 @@ def _iter_files(root: Path, max_files: int) -> Iterable[Path]:
 def _line_for(content: str, match_start: int) -> int:
     return content.count("\n", 0, match_start) + 1
 
+
+def _python_imports(content: str) -> list[tuple[str, int]]:
+    """Extract Python imports from syntax nodes, never from comments or strings."""
+    tree = ast.parse(content)
+    imports: list[tuple[str, int]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            imports.extend((alias.name, node.lineno) for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            prefix = "." * node.level
+            module = node.module or ""
+            if prefix or module:
+                imports.append((prefix + module, node.lineno))
+    return sorted(imports, key=lambda item: item[1])
+
+
 def scan_repository(root_path: str | Path, *, max_files: int = 5000,
                     max_file_bytes: int = 1_000_000) -> GraphSnapshot:
     if max_files < 1 or max_file_bytes < 1:
@@ -75,10 +92,19 @@ def scan_repository(root_path: str | Path, *, max_files: int = 5000,
             properties={"path": rel, "language": language, "loc": len(content.splitlines()),
                         "content_sha256": hashlib.sha256(content.encode("utf-8")).hexdigest()},
             provenance=[Provenance(file_path=rel, evidence_type="file_inventory", confidence=1.0)]))
-        for pattern in IMPORT_PATTERNS[language]:
-            for match in pattern.finditer(content):
-                import_records.append((path, match.group(1),
-                                       content.count("\n", 0, match.start()) + 1))
+        if language == "python":
+            try:
+                import_records.extend((path, specifier, line)
+                                      for specifier, line in _python_imports(content))
+            except SyntaxError:
+                warnings.append(f"Python AST parsing failed; regex fallback used: {rel}")
+                for pattern in IMPORT_PATTERNS[language]:
+                    for match in pattern.finditer(content):
+                        import_records.append((path, match.group(1), _line_for(content, match.start())))
+        else:
+            for pattern in IMPORT_PATTERNS[language]:
+                for match in pattern.finditer(content):
+                    import_records.append((path, match.group(1), _line_for(content, match.start())))
     for source_path, specifier, line in import_records:
         source_id = file_ids.get(source_path)
         if not source_id:
