@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from codemigrater.discovery.scanner import DiscoveryError, scan_repository
 from codemigrater.architecture.projector import project_architecture
 from codemigrater.calm.exporter import export_calm
-from codemigrater.calm.validation import validate_calm_document
+from codemigrater.calm.validation import validate_calm_document\nfrom codemigrater.calm.semantics import validate_calm_semantics
 from codemigrater.security.secrets import scan_secrets
 from codemigrater.governance.policy import evaluate_policies, validate_policy_document
 from codemigrater.models import GraphSnapshot
