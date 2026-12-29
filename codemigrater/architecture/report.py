@@ -40,11 +40,16 @@ def build_governance_report(
         )
         explicit_mismatch = any(
             item["interface_status"] == "declared_interface_ids_mismatch"
+            or "contract_mismatch" in {item["source_contract_status"], item["destination_contract_status"]}
             for item in connections
         )
         if explicit_mismatch:
             statuses.append("fail")
-        elif mapping_incomplete or any(item["status"] != "runtime_evidence_found" for item in connections):
+        elif mapping_incomplete or any(
+            item["status"] != "runtime_evidence_found"
+            or "contract_evidence_missing" in {item["source_contract_status"], item["destination_contract_status"]}
+            for item in connections
+        ):
             statuses.append("indeterminate")
         else:
             statuses.append("pass")
