@@ -71,6 +71,6 @@ An optional policy file can attach explicit severity labels:
 }
 ```
 
-Run `codemigrater drift baseline.json current.json --policy drift-policy.json --out drift-report.json --expect-baseline-snapshot-id approved-baseline-2026-12`. The expected snapshot ID pins the intended baseline and fails closed if the supplied file does not match. Rules are evaluated in document order; the first matching rule wins. Unmatched changes remain `info`. These are governance labels, not automatically inferred impact or risk scores.
+Run `codemigrater drift baseline.json current.json --policy examples/drift-policy.json --out drift-report.json --expect-baseline-snapshot-id approved-baseline-2026-12`. The expected snapshot ID pins the intended baseline and fails closed if the supplied file does not match. Rules are evaluated in document order; the first matching rule wins. Unmatched changes remain `info`. These are governance labels, not automatically inferred impact or risk scores.
 
 The API equivalent is `POST /v1/architecture/drift`, with `baseline`, `current` and optional `policy` fields. The response includes the selected baseline and current snapshot IDs for audit traceability.
