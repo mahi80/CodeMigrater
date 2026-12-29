@@ -108,14 +108,16 @@ def _manifest_dependencies(root: Path, graph_id: str) -> tuple[list[GraphNode], 
                     if not isinstance(name, str) or not isinstance(version, str):
                         continue
                     normalized = name.lower().replace("_", "-")
+                    source_key = json.dumps(package.get("source", {}), sort_keys=True, separators=(",", ":"))
                     package_id = "locked-dependency:" + hashlib.sha256(
-                        f"{normalized}=={version}".encode()
+                        f"{normalized}=={version}|{source_key}".encode()
                     ).hexdigest()[:20]
                     locked.setdefault(normalized, []).append((name, version, package_id))
                     nodes.append(GraphNode(
                         id=package_id, type="locked_dependency", label=f"{name}=={version}",
                         properties={"ecosystem": "python", "name": name, "version": version,
-                                    "lockfile": manifest.name},
+                                    "lockfile": manifest.name,
+                                    "source": package.get("source")},
                         provenance=[Provenance(file_path=manifest.relative_to(root).as_posix(),
                                                evidence_type="lockfile_package", confidence=1.0)],
                     ))
