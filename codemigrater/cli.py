@@ -20,6 +20,7 @@ def main() -> None:
     drift.add_argument("current")
     drift.add_argument("--out", help="Write JSON report to this path instead of stdout")
     drift.add_argument("--policy", help="Optional JSON file containing deterministic drift_rules")
+    drift.add_argument("--expect-baseline-snapshot-id", help="Fail unless the supplied baseline has this exact snapshot_id")
     reconcile = sub.add_parser("reconcile-gremlin", help="Rebuild Gremlin current state from PostgreSQL")
     reconcile.add_argument("--graph-id", help="Reconcile only this graph identity")
     reconcile.add_argument("--dry-run", action="store_true", help="Count selected snapshots without writing Gremlin")
@@ -33,6 +34,8 @@ def main() -> None:
         from codemigrater.architecture.drift import compare_snapshots, classify_drift
         baseline = GraphSnapshot.model_validate_json(Path(args.baseline).read_text(encoding="utf-8"))
         current = GraphSnapshot.model_validate_json(Path(args.current).read_text(encoding="utf-8"))
+        if args.expect_baseline_snapshot_id and baseline.snapshot_id != args.expect_baseline_snapshot_id:
+            raise SystemExit("Baseline snapshot_id does not match --expect-baseline-snapshot-id")
         report = compare_snapshots(baseline, current)
         if args.policy:
             policy = json.loads(Path(args.policy).read_text(encoding="utf-8"))
