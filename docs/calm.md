@@ -22,3 +22,18 @@ The CALM validation API now combines the supplied local JSON Schema result with 
 The helper `import_calm_document` creates a detached copy of a CALM JSON object without projecting it into a narrower internal model. Unknown fields, vendor extensions and metadata are preserved. This is a lossless document-ingestion primitive, not yet a full CALM-to-CodeMigrater graph importer or round-trip exporter.
 
 Full CALM conformance still requires the complete pinned official CALM 1.3 schema bundle. No remote schema retrieval is performed. Semantic validation currently does not infer interface connectivity, runtime flows, control implementation or architecture risk.
+
+
+## Relationship reference checks and graph import
+
+Semantic validation additionally checks common CALM relationship forms:
+- `composed-of` and `deployed-in`: container and member node references.
+- `interacts`: actor and participating node references.
+- `connects`: source/destination node references and interface IDs declared by those nodes.
+- `options`: referenced node and relationship IDs.
+
+These checks are supplemental and intentionally do not claim exhaustive validation of every CALM release or extension. The official, locally pinned schema remains required for structural conformance.
+
+The `POST /v1/calm/import` endpoint converts a semantically checked document into a graph snapshot. CALM nodes and CALM relationships are retained as separate first-class graph nodes with their complete original JSON objects in properties. Endpoint references are represented by role-labelled `calm_endpoint` edges. Alternative options remain preserved as raw relationship data and are not projected as active architecture edges.
+
+This representation is intentionally loss-preserving rather than a claim that every CALM relationship is equivalent to a CodeMigrater dependency edge. The importer is not yet a CALM 1.3 release-conformance certification or a full bidirectional round-trip implementation.
