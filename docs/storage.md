@@ -45,4 +45,32 @@ Compare two serialized `GraphSnapshot` JSON files from the same `graph_id`:
 codemigrater drift baseline.json current.json --out drift-report.json
 ```
 
-The deterministic JSON report lists added, removed and changed nodes and relationships. Changes include before/after values and the provenance attached to the baseline and current entities. The comparison uses entity IDs as identity; it deliberately does not fuzzy-match renamed entities. It does not assign risk severity or infer runtime impact. Static import evidence must not be interpreted as proof of runtime connectivity.
+The deterministic JSON report lists added, removed and changed nodes and relationships. Changes include before/after values and the provenance attached to the baseline and current entities. The comparison uses entity IDs as identity; it deliberately does not fuzzy-match renamed entities. By default it assigns no severity and does not infer runtime impact. Static import evidence must not be interpreted as proof of runtime connectivity.
+
+An optional policy file can attach explicit severity labels:
+
+```json
+{
+  "name": "production-boundaries",
+  "drift_rules": [
+    {
+      "id": "DB-REMOVED",
+      "entity_kind": "nodes",
+      "change_kind": "removed",
+      "entity_type": "database",
+      "severity": "critical"
+    },
+    {
+      "id": "SERVICE-CHANGE",
+      "entity_kind": "nodes",
+      "change_kind": "changed",
+      "entity_type": "service",
+      "severity": "warning"
+    }
+  ]
+}
+```
+
+Run `codemigrater drift baseline.json current.json --policy drift-policy.json --out drift-report.json --expect-baseline-snapshot-id approved-baseline-2026-12`. The expected snapshot ID pins the intended baseline and fails closed if the supplied file does not match. Rules are evaluated in document order; the first matching rule wins. Unmatched changes remain `info`. These are governance labels, not automatically inferred impact or risk scores.
+
+The API equivalent is `POST /v1/architecture/drift`, with `baseline`, `current` and optional `policy` fields. The response includes the selected baseline and current snapshot IDs for audit traceability.
