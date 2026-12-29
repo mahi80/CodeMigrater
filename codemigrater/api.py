@@ -50,6 +50,7 @@ class DriftCompareRequest(StrictRequest):
     current: dict
     policy: dict | None = None
     expected_baseline_snapshot_id: str | None = Field(default=None, min_length=1, max_length=256)
+    baseline_registry: dict | None = None
 
 class CalmCompareRequest(StrictRequest):
     graph: dict
@@ -162,7 +163,13 @@ def architecture_drift(request: DriftCompareRequest) -> dict:
         current = GraphSnapshot.model_validate(request.current)
         if request.expected_baseline_snapshot_id and baseline.snapshot_id != request.expected_baseline_snapshot_id:
             raise ValueError("Baseline snapshot_id does not match expected_baseline_snapshot_id")
+        approval = None
+        if request.baseline_registry is not None:
+            from codemigrater.architecture.baseline import verify_registered_baseline
+            approval = verify_registered_baseline(baseline, request.baseline_registry)
         report = compare_snapshots(baseline, current)
+        if approval:
+            report["baseline_approval"] = approval
         if request.policy is not None:
             report = classify_drift(report, request.policy)
         return report
