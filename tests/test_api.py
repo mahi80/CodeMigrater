@@ -98,3 +98,17 @@ def test_calm_validate_returns_schema_and_semantic_diagnostics(tmp_path, monkeyp
     assert body["schema_errors"] == []
     assert any("duplicate identifier" in item for item in body["semantic_errors"])
     assert any("unknown node 'missing'" in item for item in body["semantic_errors"])
+
+
+def test_calm_import_endpoint_returns_loss_preserving_graph(tmp_path):
+    document = {
+        "nodes": [{"unique-id": "service", "node-type": "service",
+                   "name": "Service", "description": "Imported"}],
+        "relationships": [],
+        "metadata": {"x-vendor": "preserve"},
+    }
+    response = TestClient(app).post("/v1/calm/import", json={"document": document})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["nodes"][0]["properties"]["calm_document"] == document["nodes"][0]
+    assert body["graph_id"].startswith("calm:")
