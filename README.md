@@ -11,9 +11,12 @@ CodeMigrater is an independent architecture-discovery workbench. It scans suppor
 - Conservative CALM 1.3 system/service export. Static imports are not misrepresented as runtime connections.
 - Offline CALM validation against a user-supplied, locally pinned schema bundle; remote schema retrieval is disabled.
 - FastAPI API and HTMX dashboard, with scan roots constrained by `CODEMIGRATER_ALLOWED_ROOTS`.
-- Deterministic governance policies and a non-zero CI gate.
+- Deterministic governance policies, including required architecture node types and prohibited relationship types, with a non-zero CI gate.
 - Selected high-confidence secret-pattern checks with redacted findings and a failing CI gate for high/critical findings.
-- PostgreSQL snapshot/evidence store and Gremlin graph projection.
+- PostgreSQL snapshot/evidence store and graph-scoped Gremlin projection, with a PostgreSQL-backed Gremlin reconciliation CLI.
+- CALM document import preserving node, relationship, metadata and extension payloads in an internal graph representation.
+- CALM baseline comparison using explicit identity mappings; runtime connectivity requires runtime-provenance evidence.
+- Interface-ID evidence comparison and policy-classified architecture drift reports.
 - CI: lint, unit/API tests, PostgreSQL integration, repository policy gate and secret scanning. Gremlin adapter contract tests run in CI; live Gremlin server smoke testing remains a local/integration-environment check.
 
 ## Architecture
@@ -110,7 +113,10 @@ Open http://127.0.0.1:8000. For persisted pipeline mode, start services with `do
 - `POST /v1/pipeline/scan` — discover source, project architecture and optionally persist source and architecture snapshots (`persist: true`).
 - `POST /v1/architecture/project` — derive an architecture view from a source graph.
 - `POST /v1/calm/export` — export a conservative CALM 1.3 architecture document.
-- `POST /v1/calm/validate` — validate against a local CALM schema bundle; remote reference resolution is disabled.
+- `POST /v1/calm/validate` — validate against a local CALM schema bundle and supplemental semantic checks; remote reference resolution is disabled.
+- `POST /v1/calm/import` — import CALM documents into a loss-preserving internal graph representation.
+- `POST /v1/calm/compare` — compare discovered architecture with a CALM baseline using explicit node mappings.
+- `POST /v1/architecture/drift` — compare baseline/current snapshots and optionally apply deterministic severity rules.
 - `POST /v1/security/scan` — scan selected files for supported credential patterns; values are redacted.
 - `POST /v1/governance/evaluate` — evaluate deterministic governance rules.
 - `POST /v1/storage/snapshot` — persist a supplied graph snapshot.
@@ -151,7 +157,7 @@ pytest
 
 The exporter emits a conservative CALM 1.3 system/service model and a `composed-of` relationship. It does not infer runtime connectivity from static imports. Observed dependencies and source evidence remain CodeMigrater metadata.
 
-Provide a complete, pinned official CALM 1.3 schema bundle, including referenced files, for schema validation. The repository does not bundle an incomplete schema or claim official-schema conformance without that bundle. CALM import, semantic control mapping and architecture drift detection are not implemented yet.
+Provide a complete, pinned official CALM 1.3 schema bundle, including referenced files, for schema validation. The repository does not bundle an incomplete schema or claim official-schema conformance without that bundle. CALM import and baseline comparison are implemented as conservative internal representations; full bidirectional round-trip and exhaustive release conformance remain outstanding. Drift comparison supports policy labels, not inferred risk scores.
 
 ## Security and operational boundaries
 
@@ -165,7 +171,7 @@ Provide a complete, pinned official CALM 1.3 schema bundle, including referenced
 ## Roadmap
 
 1. AST-backed language parsers and package/dependency manifest ingestion.
-2. CALM import, semantic validation and architecture drift reports.
+2. Complete CALM 1.3 release-schema verification, bidirectional round-trip and deeper interface/contract validation.
 3. Live Gremlin integration suite and graph rebuild/reconciliation tooling.
 4. API-contract, deployment and runtime-observation evidence.
 5. SAST/SCA integrations, policy waivers, RBAC and tenant isolation.
@@ -173,4 +179,4 @@ Provide a complete, pinned official CALM 1.3 schema bundle, including referenced
 
 ## Project status
 
-This is an actively developed MVP, not yet a production-certified migration platform. See [Pull Request #1](https://github.com/mahi80/CodeMigrater/pull/1) for the current feature branch and CI evidence.
+This is an actively developed MVP, not yet a production-certified migration platform. See [Draft Pull Request #2](https://github.com/mahi80/CodeMigrater/pull/2) for current hardening, governance changes, limitations and CI evidence.
