@@ -174,3 +174,29 @@ def test_malformed_python_lockfile_is_reported(tmp_path):
     assert any("Could not parse dependency manifest uv.lock" in warning
                for warning in graph.warnings)
 
+def test_npm_package_lock_records_locked_packages_and_dependency_edges(tmp_path):
+    import json
+
+    (tmp_path / "package-lock.json").write_text(json.dumps({
+        "name": "fixture", "lockfileVersion": 3,
+        "packages": {
+            "": {"name": "fixture", "dependencies": {"alpha": "^1.0.0"}},
+            "node_modules/alpha": {"version": "1.2.0",
+                                   "dependencies": {"beta": "^2.0.0"}},
+            "node_modules/beta": {"version": "2.1.0"},
+        },
+    }), encoding="utf-8")
+    graph = scan_repository(tmp_path)
+    locked = {node.label for node in graph.nodes if node.type == "locked_dependency"}
+    assert locked == {"alpha@1.2.0", "beta@2.1.0"}
+    edge = next(rel for rel in graph.relationships if rel.type == "lockfile_depends_on")
+    assert edge.properties["specifier"] == "^2.0.0"
+    assert edge.provenance[0].evidence_type == "lockfile_dependency"
+
+
+def test_malformed_npm_package_lock_is_reported(tmp_path):
+    (tmp_path / "package-lock.json").write_text('{"packages": []}', encoding="utf-8")
+    graph = scan_repository(tmp_path)
+    assert any("Could not parse dependency manifest package-lock.json" in warning
+               for warning in graph.warnings)
+
