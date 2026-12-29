@@ -7,10 +7,17 @@ name = "codemigrater"
 version = "0.1.0"
 description = "Architecture discovery, CALM validation and governed code modernization"
 requires-python = ">=3.11"
-dependencies = ["fastapi>=0.115", "uvicorn[standard]>=0.30", "pydantic>=2.7"]
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "pydantic>=2.7",
+  "jinja2>=3.1",
+  "python-multipart>=0.0.9",
+  "psycopg[binary]>=3.2",
+  "gremlinpython>=3.7,<4"
+]
 
 [project.optional-dependencies]
-neo4j = ["neo4j>=5.20"]
 calm = ["jsonschema>=4.22"]
 bedrock = ["boto3>=1.34"]
 dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.5"]
@@ -20,6 +27,9 @@ codemigrater = "codemigrater.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["codemigrater*"]
+
+[tool.setuptools.package-data]
+codemigrater = ["templates/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
