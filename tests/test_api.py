@@ -175,3 +175,22 @@ def test_architecture_drift_api_applies_policy_classification():
     report = response.json()
     assert report["nodes"]["removed"][0]["severity"] == "critical"
     assert report["nodes"]["removed"][0]["severity_rule"] == "DB-REMOVED"
+
+
+def test_architecture_drift_api_rejects_unapproved_baseline_snapshot_id():
+    from codemigrater.models import GraphSnapshot
+    baseline = GraphSnapshot(
+        graph_id="repo:drift-pin", snapshot_id="baseline-1",
+        source="fixture://baseline", nodes=[],
+    )
+    current = GraphSnapshot(
+        graph_id="repo:drift-pin", snapshot_id="current-2",
+        source="fixture://current", nodes=[],
+    )
+    response = TestClient(app).post("/v1/architecture/drift", json={
+        "baseline": baseline.model_dump(mode="json"),
+        "current": current.model_dump(mode="json"),
+        "expected_baseline_snapshot_id": "approved-baseline",
+    })
+    assert response.status_code == 400
+    assert "does not match" in response.json()["detail"]
