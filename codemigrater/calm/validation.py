@@ -28,6 +28,8 @@ def validate_calm_document(document: dict, schema_path: str | Path,
         if not bundle.is_dir():
             raise ValueError("CALM schema bundle path must be a directory")
         for candidate in sorted(bundle.rglob("*.json")):
+            if candidate.resolve() == schema_file:
+                continue
             if candidate.is_symlink():
                 continue
             try:
