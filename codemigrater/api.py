@@ -131,8 +131,9 @@ def scan_pipeline(request: dict) -> dict:
                 graph_id=graph.graph_id + ":architecture",
                 snapshot_id=projection.projection_id,
                 source=graph.source,
-                nodes=projection.components + [n for n in graph.nodes if n.type == "source_file"],
-                relationships=projection.relationships,
+                nodes=projection.components + [n for n in graph.nodes if n.type == "external_dependency"],
+                relationships=[r for r in projection.relationships
+                               if r.type in {"depends_on", "references_external"}],
                 warnings=projection.warnings,
             )
             stores = []
