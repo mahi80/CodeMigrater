@@ -1,15 +1,12 @@
 """HTMX UI and HTTP API for read-only discovery and governance."""
 from __future__ import annotations
-
 import json
 import os
 from pathlib import Path
-
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
-
 from codemigrater.discovery.scanner import DiscoveryError, scan_repository
 from codemigrater.governance.policy import evaluate_policies, validate_policy_document
 from codemigrater.models import GraphSnapshot
@@ -19,22 +16,18 @@ templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 app = FastAPI(title="CodeMigrater API", version="0.1.0",
               description="Read-only architecture discovery and governance foundation")
 
-
 class ScanRequest(BaseModel):
     root: str
     max_files: int = Field(default=5000, ge=1, le=20000)
-
 
 class PolicyRequest(BaseModel):
     graph: dict
     policy: dict
 
-
 def _allowed(path: Path) -> bool:
     configured = os.getenv("CODEMIGRATER_ALLOWED_ROOTS", ".")
     roots = [Path(p).expanduser().resolve() for p in configured.split(os.pathsep) if p]
     return any(path == root or root in path.parents for root in roots)
-
 
 def _scan(root_value: str, max_files: int = 5000) -> GraphSnapshot:
     root = Path(root_value).expanduser().resolve(strict=True)
@@ -43,34 +36,28 @@ def _scan(root_value: str, max_files: int = 5000) -> GraphSnapshot:
     if not _allowed(root):
         raise PermissionError("Repository path is outside configured allowed roots")
     return scan_repository(root, max_files=max_files,
-                           max_file_bytes=int(os.getenv("CODEMIGRATER_MAX_FILE_BYTES", "1000000")))
-
+        max_file_bytes=int(os.getenv("CODEMIGRATER_MAX_FILE_BYTES", "1000000")))
 
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request):
     return templates.TemplateResponse(request=request, name="index.html", context={})
 
-
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok", "service": "codemigrater", "version": "0.1.0"}
-
 
 @app.post("/ui/scan", response_class=HTMLResponse)
 def ui_scan(request: Request, root: str = Form(...)):
     try:
         graph = _scan(root)
-        return templates.TemplateResponse(
-            request=request, name="result.html",
-            context={"nodes": len(graph.nodes), "relationships": len(graph.relationships),
-                     "warnings": len(graph.warnings), "snapshot_id": graph.snapshot_id,
-                     "graph_json": json.dumps(graph.model_dump(mode="json"), indent=2)},
-        )
+        return templates.TemplateResponse(request=request, name="result.html", context={
+            "nodes": len(graph.nodes), "relationships": len(graph.relationships),
+            "warnings": len(graph.warnings), "snapshot_id": graph.snapshot_id,
+            "graph_json": json.dumps(graph.model_dump(mode="json"), indent=2)})
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except (OSError, DiscoveryError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-
 
 @app.post("/v1/discovery/scan")
 def scan(request: ScanRequest) -> dict:
@@ -81,20 +68,17 @@ def scan(request: ScanRequest) -> dict:
     except (OSError, DiscoveryError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-
 @app.post("/v1/governance/evaluate")
 def evaluate(request: PolicyRequest) -> dict:
     try:
         policy = validate_policy_document(request.policy)
-        result = evaluate_policies(GraphSnapshot.model_validate(request.graph), policy)
-        return result.model_dump(mode="json")
+        return evaluate_policies(GraphSnapshot.model_validate(request.graph), policy).model_dump(mode="json")
     except (ValueError, TypeError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-
 @app.post("/v1/storage/snapshot")
 def store_snapshot(request: dict) -> dict:
-    """Persist a validated graph snapshot to PostgreSQL and/or Gremlin."""
+    """Persist a validated snapshot to configured PostgreSQL and/or Gremlin backends."""
     try:
         graph = GraphSnapshot.model_validate(request["graph"])
         backends = request.get("backends", ["postgres", "gremlin"])
@@ -102,7 +86,7 @@ def store_snapshot(request: dict) -> dict:
         if "postgres" in backends:
             dsn = os.getenv("CODEMIGRATER_POSTGRES_DSN")
             if not dsn:
-                raise HTTPException(status_code=503, detail="CODEMIGRATER_POSTGRES_DSN is not configured")
+                raise HTTPException(status_code=503, detail="PostgreSQL DSN is not configured")
             from codemigrater.storage.postgres import PostgresSnapshotStore
             store = PostgresSnapshotStore(dsn)
             store.initialize()
@@ -111,7 +95,7 @@ def store_snapshot(request: dict) -> dict:
         if "gremlin" in backends:
             endpoint = os.getenv("CODEMIGRATER_GREMLIN_URL")
             if not endpoint:
-                raise HTTPException(status_code=503, detail="CODEMIGRATER_GREMLIN_URL is not configured")
+                raise HTTPException(status_code=503, detail="Gremlin URL is not configured")
             from codemigrater.storage.gremlin import GremlinSnapshotStore
             store = GremlinSnapshotStore(endpoint, os.getenv("CODEMIGRATER_GREMLIN_TRAVERSAL_SOURCE", "g"))
             try:
