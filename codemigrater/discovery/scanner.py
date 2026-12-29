@@ -128,7 +128,7 @@ def _manifest_dependencies(root: Path, graph_id: str) -> tuple[list[GraphNode], 
                         declarations.append(("maven", f"{group}:{artifact}:{version}", scope))
             else:
                 pattern = re.compile(
-                    r"""(?:implementation|api|compileOnly|runtimeOnly)\\s*\\(?\\s*['"]([^:'"]+):([^:'"]+):([^'"]+)['"]"""
+                    r"""(?:implementation|api|compileOnly|runtimeOnly)\s*\(?\s*['"]([^:'"]+):([^:'"]+):([^'"]+)['"]"""
                 )
                 declarations.extend(("maven", f"{g}:{a}:{v}", "gradle")
                                     for g, a, v in pattern.findall(raw))
@@ -161,7 +161,7 @@ def _manifest_dependencies(root: Path, graph_id: str) -> tuple[list[GraphNode], 
                     provenance=[Provenance(file_path=manifest.relative_to(root).as_posix(),
                                            evidence_type="dependency_manifest", confidence=1.0)],
                 ))
-        except (OSError, UnicodeError, ValueError, TypeError, KeyError) as exc:
+        except Exception as exc:
             warnings.append(f"Could not parse dependency manifest {manifest.name}: {exc.__class__.__name__}")
     return nodes, relationships, warnings
 
