@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CodeMigrater · Architecture Governance</title>
+  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui;background:#0b1020;color:#e5e7eb}
+    body{margin:0}.wrap{max-width:1100px;margin:auto;padding:32px 20px}
+    header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #27324a;padding-bottom:20px}
+    h1{font-size:26px;margin:0}.muted{color:#9ca3af}.pill{border:1px solid #334155;border-radius:99px;padding:6px 10px;font-size:12px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:24px 0}
+    .card{background:#121a2d;border:1px solid #27324a;border-radius:14px;padding:18px}
+    input{background:#0b1020;color:#fff;border:1px solid #334155;border-radius:8px;padding:12px;width:min(100%,600px)}
+    button{background:#2563eb;color:white;border:0;border-radius:8px;padding:12px 18px;font-weight:600;cursor:pointer}
+    pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080d19;padding:14px;border-radius:8px;max-height:420px;overflow:auto}
+    form{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.metric{font-size:28px;font-weight:700}
+    a{color:#93c5fd}
+  </style>
+</head>
+<body><main class="wrap">
+<header><div><h1>CodeMigrater</h1><div class="muted">Architecture discovery · CALM · Graph governance</div></div><span class="pill">MVP · read-only scanning</span></header>
+<section class="grid">
+  <article class="card"><div class="muted">Discovery</div><p>Inspect Python, Java, TypeScript and JavaScript source files without executing them.</p></article>
+  <article class="card"><div class="muted">Evidence</div><p>Keep file and line provenance for discovered dependency relationships.</p></article>
+  <article class="card"><div class="muted">Governance</div><p>Evaluate deterministic policy rules and return machine-readable findings.</p></article>
+</section>
+<section class="card">
+  <h2>Scan a local repository</h2>
+  <p class="muted">The server only scans paths under CODEMIGRATER_ALLOWED_ROOTS. Configure that environment variable before starting the API.</p>
+  <form hx-post="/ui/scan" hx-target="#result" hx-swap="innerHTML">
+    <input name="root" placeholder="/absolute/path/to/repository" required>
+    <button type="submit">Discover architecture</button>
+  </form>
+  <div id="result" aria-live="polite"></div>
+</section>
+<section class="card" style="margin-top:16px">
+  <h2>API</h2><p><a href="/docs">Open API documentation</a> · <a href="/health">Health status</a></p>
+</section>
+</main></body></html>
