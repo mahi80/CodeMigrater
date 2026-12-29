@@ -30,3 +30,42 @@ def test_end_to_end_pipeline_returns_source_and_architecture_graphs(tmp_path, mo
     assert body["summary"]["source_nodes"] >= 2
     assert body["summary"]["architecture_components"] == 2
     assert body["architecture_projection"]["source_snapshot_id"] == body["source_snapshot"]["snapshot_id"]
+
+
+def test_discovery_rejects_excessive_file_limit(tmp_path, monkeypatch):
+    monkeypatch.setenv("CODEMIGRATER_ALLOWED_ROOTS", str(tmp_path))
+    response = TestClient(app).post(
+        "/v1/discovery/scan",
+        json={"root": str(tmp_path), "max_files": 20001},
+    )
+    assert response.status_code == 422
+
+
+def test_security_scan_rejects_excessive_file_limit(tmp_path):
+    response = TestClient(app).post(
+        "/v1/security/scan",
+        json={"root": str(tmp_path), "max_files": 10001},
+    )
+    assert response.status_code == 422
+
+
+def test_pipeline_rejects_unknown_backend_and_extra_fields(tmp_path):
+    client = TestClient(app)
+    unknown_backend = client.post(
+        "/v1/pipeline/scan",
+        json={"root": str(tmp_path), "persist": True, "backends": ["redis"]},
+    )
+    unexpected_field = client.post(
+        "/v1/pipeline/scan",
+        json={"root": str(tmp_path), "execute_source": True},
+    )
+    assert unknown_backend.status_code == 422
+    assert unexpected_field.status_code == 422
+
+
+def test_security_scan_rejects_non_directory(tmp_path, monkeypatch):
+    file_path = tmp_path / "not-a-directory.py"
+    file_path.write_text("print('safe')", encoding="utf-8")
+    monkeypatch.setenv("CODEMIGRATER_ALLOWED_ROOTS", str(tmp_path))
+    response = TestClient(app).post("/v1/security/scan", json={"root": str(file_path)})
+    assert response.status_code == 400
