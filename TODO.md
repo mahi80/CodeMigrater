@@ -13,6 +13,84 @@ This is the implementation backlog for the coding bot. Work through the phases i
 - Use pinned, reproducible dependencies and schema versions. Disable untrusted remote schema resolution.
 - Open/update a draft PR with a concise summary, test evidence, limitations and migration notes. Do not merge without explicit maintainer approval.
 
+## Execution plan — agreed priority order
+
+This section is the delivery sequence for the existing backlog. Work top-to-bottom; do not start later product layers while their evidence foundations are incomplete. Keep every item evidence-backed, tested and documented. The draft PR remains unmerged until its acceptance criteria and maintainer review are complete.
+
+### Milestone 0 — Stabilise the current hardening branch
+- [ ] Verify both push and pull-request CI workflows on the same latest commit after the requirements parser changes; fix failures before adding more features.
+- [ ] Review npm root/transitive lockfile edge resolution and requirements-file parsing for false positives, duplicate identities and malformed-input behavior.
+- [ ] Keep README, TODO and PR description aligned with verified implementation; record exact commit and CI run evidence.
+
+**Exit criteria:** latest branch head has green push and PR workflows; no known regression in existing discovery, API, CALM, governance or live Gremlin tests.
+
+### Milestone 1 — Complete source and dependency intelligence
+- [ ] Add Java AST-backed import discovery, with parser version pinned and a safe fallback/warning policy.
+- [ ] Add JavaScript and TypeScript AST-backed discovery, including JSX/TSX, re-exports, aliases and dynamic imports.
+- [ ] Improve symbol-level import evidence and explicit unresolved/ambiguous resolution states.
+- [ ] Add pnpm and Yarn lockfile support with fixtures for supported format versions.
+- [ ] Add Gradle version-catalog, multi-project and workspace dependency support.
+- [ ] Improve monorepo/workspace package identity and direct/transitive/dev/optional dependency classification.
+- [ ] Add adversarial, malformed, large-repository and generated-code fixtures.
+
+**Exit criteria:** supported parser/manifest formats have valid, invalid and ambiguous tests; emitted edges retain provenance; discovery remains deterministic, bounded and read-only.
+
+### Milestone 2 — Complete CALM validation and round-trip confidence
+- [ ] Pin and verify a complete official CALM 1.3 schema bundle, including all local references.
+- [ ] Expand semantic validation across supported node and relationship variants, identifiers, endpoints and composition rules.
+- [ ] Add golden valid/invalid CALM fixtures with path-level expected diagnostics.
+- [ ] Add import/export round-trip tests for supported fields and vendor extensions; explicitly document any intentionally lossy mappings.
+- [ ] Expand interface and contract comparison tests while keeping exact payload equality distinct from semantic compatibility.
+
+**Exit criteria:** offline schema and semantic validation are reproducible; supported round trips preserve fields/extensions; unsupported semantics are reported rather than guessed.
+
+### Milestone 3 — Prove storage and graph recovery
+- [ ] Add live PostgreSQL integration tests for snapshot replacement, rollback, uniqueness and persistence across process restart.
+- [ ] Add Gremlin reconnect, timeout, unavailable-server, partial-write and retry tests.
+- [ ] Prove reconciliation is idempotent and repairs deleted, stale and incomplete projections from PostgreSQL.
+- [ ] Document graph labels, property/index assumptions and tested Gremlin Server compatibility; test Neptune separately before claiming support.
+- [ ] Add failure-injection tests proving API outcomes do not claim durable success when persistence/projection steps fail.
+
+**Exit criteria:** PostgreSQL remains authoritative; replay/reconciliation behavior is repeatable; failure states are observable and tested.
+
+### Milestone 4 — Enterprise security and software supply-chain evidence
+- [ ] Integrate pinned SAST tooling for supported languages and normalize findings with file/line provenance.
+- [ ] Add SCA using lockfile evidence and a documented vulnerability-data refresh policy.
+- [ ] Generate CycloneDX or SPDX SBOMs with tool/version and source provenance.
+- [ ] Add deterministic severity mapping, expiring waivers, reviewer identity and audit records.
+- [ ] Implement authentication, RBAC and server-side authorization tests.
+- [ ] Implement tenant isolation across repositories, snapshots, graph namespaces, policies and reports.
+- [ ] Complete threat models for scanning, archive/path handling, schema resolution, graph queries and tenant boundaries.
+
+**Exit criteria:** security findings are reproducible and traceable; access-control and cross-tenant denial tests pass; waivers cannot silently bypass blocking policy.
+
+### Milestone 5 — Productise architecture intelligence
+- [ ] Build an interactive architecture dashboard for components, dependencies, evidence, hotspots and drift history.
+- [ ] Add an evidence-linked modernisation assessment for legacy components, technology risks and dependency concentration.
+- [ ] Add phased migration-plan generation as advisory output only; require human approval and deterministic policy checks.
+- [ ] Add an enterprise governance view for CALM status, policy violations, approvals and audit evidence.
+- [ ] Add exportable assessment and governance reports with clear evidence, confidence and limitation labels.
+
+**Exit criteria:** users can move from a repository scan to an explainable architecture view, prioritised assessment and governed plan without automatic source rewriting.
+
+### Milestone 6 — Production qualification and release
+- [ ] Add non-root production images, pinned runtime dependencies and supported deployment profiles.
+- [ ] Add structured logs, metrics, tracing, correlation IDs and operational health probes.
+- [ ] Add graceful shutdown, bounded jobs, cancellation, rate limits and back-pressure.
+- [ ] Define PostgreSQL migrations, backup/restore, retention and tested recovery objectives.
+- [ ] Run large-repository, concurrency and resource-exhaustion benchmarks and publish measured limits.
+- [ ] Publish deployment, upgrade, rollback, incident and recovery runbooks.
+- [ ] Complete an end-to-end release scenario across discovery, persistence, Gremlin, CALM, security, governance, drift and dashboard.
+- [ ] Publish a release checklist and supported language/runtime/database compatibility matrix.
+
+**Exit criteria:** clean deployment and recovery are repeatable; operational signals and resource limits are documented; release claims match automated evidence.
+
+### Delivery guardrails
+- Do not introduce LLM-driven code changes or automatic migration execution in these milestones.
+- AI-generated assessments, if later added, must be advisory, evidence-linked, sandboxed and subject to deterministic policy gates and human approval.
+- Do not claim full language coverage, complete SAST/SCA/DAST, CALM conformance, production readiness or Neptune compatibility until the corresponding tests and evidence exist.
+- Keep implementation commits scoped; after each milestone, update this backlog, README and draft PR with exact test/CI evidence.
+
 ## Phase 1 — Source analysis and dependency intelligence
 
 - [ ] Replace/extend regex-only import extraction with language-aware AST parsers for Python, Java, JavaScript and TypeScript (Python now uses `ast` for valid syntax; Java/JavaScript/TypeScript remain regex-based).
