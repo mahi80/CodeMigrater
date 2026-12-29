@@ -111,3 +111,23 @@ def test_validation_rejects_invalid_root_schema_id(tmp_path):
     }), encoding="utf-8")
     with pytest.raises(ValueError, match="Root CALM schema \$id"):
         validate_calm_document({}, root)
+
+
+def test_validation_rejects_invalid_bundle_schema_definition(tmp_path):
+    pytest.importorskip("jsonschema")
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    dependency = {
+        "$id": "https://schemas.example.test/invalid.json",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": 42,
+    }
+    (bundle / "invalid.json").write_text(json.dumps(dependency), encoding="utf-8")
+    root = tmp_path / "root.json"
+    root.write_text(json.dumps({
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {"value": {"$ref": "https://schemas.example.test/invalid.json"}},
+    }), encoding="utf-8")
+    with pytest.raises(ValueError, match="Invalid CALM schema resource"):
+        validate_calm_document({"value": "x"}, root, bundle)
