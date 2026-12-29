@@ -21,7 +21,7 @@ The CALM validation API now combines the supplied local JSON Schema result with 
 
 The helper `import_calm_document` creates a detached copy of a CALM JSON object without projecting it into a narrower internal model. Unknown fields, vendor extensions and metadata are preserved. This is a lossless document-ingestion primitive, not yet a full CALM-to-CodeMigrater graph importer or round-trip exporter.
 
-Full CALM conformance still requires the complete pinned official CALM 1.3 schema bundle. No remote schema retrieval is performed. Invalid JSON bundle resources and duplicate schema `$id` values are rejected instead of silently skipped or overwritten; the root schema is not double-registered when it also resides inside the bundle. Semantic validation currently does not infer interface connectivity, runtime flows, control implementation or architecture risk.
+Full CALM conformance still requires the complete pinned official CALM 1.3 schema bundle. No remote schema retrieval is performed. Every JSON resource in the bundle is checked as a schema, including resources without `$id`; only resources with a valid `$id` can be registered for URI-based references. Invalid JSON, invalid schema definitions and duplicate schema `$id` values are rejected instead of silently skipped or overwritten. The root schema is not double-registered when it also resides inside the bundle. Semantic validation currently does not infer interface connectivity, runtime flows, control implementation or architecture risk.
 
 
 ## Relationship reference checks and graph import
