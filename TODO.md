@@ -15,7 +15,7 @@ This is the implementation backlog for the coding bot. Work through the phases i
 
 ## Phase 1 — Source analysis and dependency intelligence
 
-- [ ] Replace/extend regex-only import extraction with language-aware AST parsers for Python, Java, JavaScript and TypeScript.
+- [ ] Replace/extend regex-only import extraction with language-aware AST parsers for Python, Java, JavaScript and TypeScript (Python now uses `ast` for valid syntax; Java/JavaScript/TypeScript remain regex-based).
 - [ ] Preserve exact file, line, symbol and import evidence for every discovered relationship.
 - [ ] Handle aliases, relative imports, re-exports, package namespaces, conditional imports and common dynamic-import patterns; explicitly mark unresolved/ambiguous cases.
 - [ ] Parse dependency manifests and lockfiles where available (Python: pyproject.toml, requirements files, poetry.lock, uv.lock; Java: pom.xml, Gradle files; JS/TS: package.json and supported lockfiles).
