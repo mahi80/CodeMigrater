@@ -86,6 +86,10 @@ def scan_repository(root_path: str | Path, *, max_files: int = 5000,
             options = [candidate, *[Path(str(candidate) + ext) for ext in SUPPORTED],
                        candidate / "__init__.py", candidate / "index.ts", candidate / "index.js"]
             target_path = next((option for option in options if option in file_ids), None)
+        elif source_path.suffix.lower() == ".py":
+            candidate = root / specifier.replace(".", "/")
+            options = [Path(str(candidate) + ".py"), candidate / "__init__.py"]
+            target_path = next((option for option in options if option in file_ids), None)
         elif source_path.suffix.lower() == ".java":
             suffix = specifier.replace(".", "/") + ".java"
             target_path = next((p for p in file_ids if relative_paths[p].endswith(suffix)), None)
