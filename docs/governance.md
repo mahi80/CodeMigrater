@@ -40,3 +40,18 @@ Example policy: [`examples/drift-policy.json`](../examples/drift-policy.json).
 
 
 Example architecture policy: [`examples/architecture-policy.json`](../examples/architecture-policy.json). It requires a database node and blocks an explicitly named unapproved runtime relationship type; adapt the identifiers to the graph vocabulary used by the target repository.
+
+## Approved baseline registry
+
+For controlled environments, a local JSON registry can pin the exact approved graph and snapshot identity, together with the approver and approval timestamp. The drift CLI verifies this entry before comparing:
+
+```bash
+codemigrater drift baseline.json current.json \
+  --baseline-registry examples/baseline-registry.json \
+  --policy examples/drift-policy.json \
+  --out drift-report.json
+```
+
+The registry must contain exactly one matching `graph_id` and `snapshot_id`, a non-empty `approved_by`, and an ISO-8601 `approved_at`. The report carries the approval metadata. The checked-in example is illustrative; production teams must maintain the registry through their own reviewed change-control process. This local file is not a distributed approval service or tamper-proof audit ledger.
+
+Example: [`examples/baseline-registry.json`](../examples/baseline-registry.json).
