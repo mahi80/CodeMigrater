@@ -110,7 +110,8 @@ def test_calm_import_endpoint_returns_loss_preserving_graph(tmp_path):
     response = TestClient(app).post("/v1/calm/import", json={"document": document})
     assert response.status_code == 200
     body = response.json()
-    service_node = next(node for node in body["nodes"] if node["properties"].get("calm_unique_id") == "service")\n    assert service_node["properties"]["calm_document"] == document["nodes"][0]
+    service_node = next(node for node in body["nodes"] if node["properties"].get("calm_unique_id") == "service")
+    assert service_node["properties"]["calm_document"] == document["nodes"][0]
     assert body["graph_id"].startswith("calm:")
 
 
