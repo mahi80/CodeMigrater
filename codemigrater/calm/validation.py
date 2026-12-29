@@ -22,6 +22,7 @@ def validate_calm_document(document: dict, schema_path: str | Path,
     schema = json.loads(schema_file.read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(schema)
     registry = Registry()
+    registered_ids: set[str] = set()
     if schema_bundle_dir:
         bundle = Path(schema_bundle_dir).resolve(strict=True)
         if not bundle.is_dir():
@@ -31,13 +32,24 @@ def validate_calm_document(document: dict, schema_path: str | Path,
                 continue
             try:
                 resource_doc = json.loads(candidate.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError):
-                continue
+            except (OSError, json.JSONDecodeError) as exc:
+                raise ValueError(f"Invalid JSON in CALM schema bundle file: {candidate.name}") from exc
+            if not isinstance(resource_doc, dict):
+                raise ValueError(f"CALM schema bundle file must contain an object: {candidate.name}")
             schema_id = resource_doc.get("$id")
             if schema_id:
+                if schema_id in registered_ids:
+                    raise ValueError(f"Duplicate CALM schema $id in bundle: {schema_id}")
+                registered_ids.add(schema_id)
+                try:
+                    Resource.from_contents(resource_doc)
+                except Exception as exc:
+                    raise ValueError(f"Invalid CALM schema resource: {candidate.name}") from exc
                 registry = registry.with_resource(schema_id, Resource.from_contents(resource_doc))
     root_id = schema.get("$id")
     if root_id:
+        if root_id in registered_ids:
+            raise ValueError(f"Root CALM schema $id is duplicated in bundle: {root_id}")
         registry = registry.with_resource(root_id, Resource.from_contents(schema))
     validator = Draft202012Validator(schema, registry=registry)
     try:
