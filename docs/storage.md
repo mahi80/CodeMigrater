@@ -74,3 +74,14 @@ An optional policy file can attach explicit severity labels:
 Run `codemigrater drift baseline.json current.json --policy examples/drift-policy.json --out drift-report.json --expect-baseline-snapshot-id approved-baseline-2026-12`. The expected snapshot ID pins the intended baseline and fails closed if the supplied file does not match. Rules are evaluated in document order; the first matching rule wins. Unmatched changes remain `info`. These are governance labels, not automatically inferred impact or risk scores.
 
 The API equivalent is `POST /v1/architecture/drift`, with `baseline`, `current` and optional `policy` fields. The response includes the selected baseline and current snapshot IDs for audit traceability.
+
+
+### Live Gremlin integration test
+
+The default CI suite uses a fake Gremlin driver to verify query construction, parameter binding and graph-scoped cleanup. It does not prove server compatibility. An opt-in live test is available:
+
+```bash
+CODEMIGRATER_TEST_GREMLIN_URL=ws://localhost:8182/gremlin pytest -m integration tests/test_gremlin_live.py
+```
+
+Optionally set `CODEMIGRATER_TEST_GREMLIN_TRAVERSAL_SOURCE` (defaults to `g`). The test creates a unique `graph_id`, verifies node/edge projection, rewrites that graph with a smaller snapshot, and checks that stale nodes/edges are removed. It cleans up its test graph in a `finally` block. Run it only against a disposable test graph/server; it is not enabled in standard CI and does not establish Amazon Neptune TLS/IAM compatibility.
