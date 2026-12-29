@@ -37,7 +37,7 @@ class GraphSnapshot(BaseModel):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     source: str
     nodes: list[GraphNode]
-    relationships: list[GraphRelationship]
+    relationships: list[GraphRelationship] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
 
 class ArchitectureProjection(BaseModel):
