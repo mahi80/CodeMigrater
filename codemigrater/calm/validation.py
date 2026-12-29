@@ -20,6 +20,11 @@ def validate_calm_document(document: dict, schema_path: str | Path,
 
     schema_file = Path(schema_path).resolve(strict=True)
     schema = json.loads(schema_file.read_text(encoding="utf-8"))
+    if not isinstance(schema, dict):
+        raise ValueError("Root CALM schema must contain an object")
+    root_id = schema.get("$id")
+    if root_id is not None and (not isinstance(root_id, str) or not root_id.strip()):
+        raise ValueError("Root CALM schema $id must be a non-empty string")
     Draft202012Validator.check_schema(schema)
     registry = Registry()
     registered_ids: set[str] = set()
@@ -50,10 +55,7 @@ def validate_calm_document(document: dict, schema_path: str | Path,
                 except Exception as exc:
                     raise ValueError(f"Invalid CALM schema resource: {candidate.name}") from exc
                 registry = registry.with_resource(schema_id, Resource.from_contents(resource_doc))
-    root_id = schema.get("$id")
     if root_id is not None:
-        if not isinstance(root_id, str) or not root_id.strip():
-            raise ValueError("Root CALM schema $id must be a non-empty string")
         if root_id in registered_ids:
             raise ValueError(f"Root CALM schema $id is duplicated in bundle: {root_id}")
         registry = registry.with_resource(root_id, Resource.from_contents(schema))
