@@ -12,6 +12,7 @@ jobs:
     timeout-minutes: 10
     env:
       CODEMIGRATER_TEST_POSTGRES_DSN: postgresql://codemigrater:codemigrater-test@localhost:5432/codemigrater_test
+      CODEMIGRATER_TEST_GREMLIN_URL: ws://localhost:8182/gremlin
     services:
       postgres:
         image: postgres:16
@@ -25,6 +26,15 @@ jobs:
           --health-cmd "pg_isready -U codemigrater -d codemigrater_test"
           --health-interval 5s
           --health-timeout 3s
+          --health-retries 20
+      gremlin:
+        image: tinkerpop/gremlin-server:3.7.3
+        ports:
+          - 8182:8182
+        options: >-
+          --health-cmd "bash -c '</dev/tcp/127.0.0.1/8182'"
+          --health-interval 10s
+          --health-timeout 5s
           --health-retries 20
     steps:
       - uses: actions/checkout@v4
