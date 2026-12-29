@@ -28,7 +28,7 @@ def build_governance_report(
     sections: dict[str, Any] = {
         "architecture_policy": policy_result.model_dump(mode="json"),
     }
-    statuses = ["pass" if policy_result.passed else "fail"]
+    statuses = ["fail" if not policy_result.passed else ("indeterminate" if any(item.severity == "warning" for item in policy_result.findings) else "pass")]
 
     if calm_document is not None:
         calm_baseline = calm_document_to_snapshot(calm_document)
