@@ -32,7 +32,25 @@ def calm_document_to_snapshot(
     resolved_graph_id = graph_id or f"calm:{digest[:16]}"
     snapshot_id = "calm-" + digest[:24]
 
-    nodes: list[GraphNode] = []
+    nodes: list[GraphNode] = [
+        GraphNode(
+            id="calm-document:" + digest[:24],
+            type="calm_document",
+            label="Imported CALM document",
+            properties={
+                "schema": detached.get("$schema"),
+                "metadata": detached.get("metadata"),
+                "top_level_extensions": {
+                    key: value for key, value in detached.items()
+                    if key not in {"$schema", "metadata", "nodes", "relationships"}
+                },
+            },
+            provenance=[Provenance(
+                origin="imported", evidence_type="calm_document_metadata",
+                confidence=1.0,
+            )],
+        )
+    ]
     relationships: list[GraphRelationship] = []
     declared_node_ids = {
         item["unique-id"]: item for item in detached.get("nodes", [])
