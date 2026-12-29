@@ -35,3 +35,14 @@ codemigrater reconcile-gremlin --graph-id "repo:payments"
 The dry run reads PostgreSQL and reports how many graph identities would be selected; it does not connect to or modify Gremlin. A normal run continues across graph identities when one projection fails, reports failed graph IDs, and exits non-zero if any failed. Re-running is safe because each graph projection is replaced from the selected durable snapshot.
 
 This operation is not a distributed transaction and does not provide an atomic whole-graph swap. During a failed projection, a graph may be partially populated until the next successful reconciliation. Run reconciliation after Gremlin data loss, deployment changes, or detected projection inconsistency.
+
+
+## Snapshot drift reports
+
+Compare two serialized `GraphSnapshot` JSON files from the same `graph_id`:
+
+```bash
+codemigrater drift baseline.json current.json --out drift-report.json
+```
+
+The deterministic JSON report lists added, removed and changed nodes and relationships. Changes include before/after values and the provenance attached to the baseline and current entities. The comparison uses entity IDs as identity; it deliberately does not fuzzy-match renamed entities. It does not assign risk severity or infer runtime impact. Static import evidence must not be interpreted as proof of runtime connectivity.
