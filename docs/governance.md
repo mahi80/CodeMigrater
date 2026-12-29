@@ -37,3 +37,6 @@ Example policy: [`examples/drift-policy.json`](../examples/drift-policy.json).
 - A CALM expected connection is only runtime-verified when a directed discovered relationship has provenance origin `runtime`.
 - Interface IDs can be compared when runtime relationship properties explicitly contain `source_interfaces` and `destination_interfaces`. Matching identifiers do not prove protocol, schema, authentication or behavioral compatibility.
 - Baseline identity is explicit. The drift CLI supports `--expect-baseline-snapshot-id` to fail if the selected baseline file is not the approved snapshot.
+
+
+Example architecture policy: [`examples/architecture-policy.json`](../examples/architecture-policy.json). It requires a database node and blocks an explicitly named unapproved runtime relationship type; adapt the identifiers to the graph vocabulary used by the target repository.
