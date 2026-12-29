@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 from codemigrater.discovery.scanner import DiscoveryError, scan_repository
+from codemigrater.architecture.projector import project_architecture
 from codemigrater.governance.policy import evaluate_policies, validate_policy_document
 from codemigrater.models import GraphSnapshot
 
@@ -66,6 +67,14 @@ def scan(request: ScanRequest) -> dict:
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except (OSError, DiscoveryError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+@app.post("/v1/architecture/project")
+def architecture_project(request: dict) -> dict:
+    try:
+        graph = GraphSnapshot.model_validate(request["graph"])
+        return project_architecture(graph).model_dump(mode="json")
+    except (KeyError, ValueError, TypeError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 @app.post("/v1/governance/evaluate")
