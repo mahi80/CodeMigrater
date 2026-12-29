@@ -90,7 +90,7 @@ def main() -> None:
         )
         rendered = json.dumps(report, indent=2, sort_keys=True)
         if args.out:
-            Path(args.out).write_text(rendered + "\\n", encoding="utf-8")
+            Path(args.out).write_text(rendered + "\n", encoding="utf-8")
         else:
             print(rendered)
         raise SystemExit({"pass": 0, "fail": 1, "indeterminate": 2}[report["status"]])
