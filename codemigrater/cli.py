@@ -15,6 +15,10 @@ def main() -> None:
     scan.add_argument("repository")
     scan.add_argument("--out", default="codemigrater-graph.json")
     scan.add_argument("--max-files", type=int, default=5000)
+    drift = sub.add_parser("drift", help="Compare baseline and current graph snapshots")
+    drift.add_argument("baseline")
+    drift.add_argument("current")
+    drift.add_argument("--out", help="Write JSON report to this path instead of stdout")
     reconcile = sub.add_parser("reconcile-gremlin", help="Rebuild Gremlin current state from PostgreSQL")
     reconcile.add_argument("--graph-id", help="Reconcile only this graph identity")
     reconcile.add_argument("--dry-run", action="store_true", help="Count selected snapshots without writing Gremlin")
@@ -23,7 +27,19 @@ def main() -> None:
     evaluate.add_argument("policy")
     args = parser.parse_args()
 
-    if args.command == "reconcile-gremlin":
+    if args.command == "drift":
+        from codemigrater.models import GraphSnapshot
+        from codemigrater.architecture.drift import compare_snapshots
+        baseline = GraphSnapshot.model_validate_json(Path(args.baseline).read_text(encoding="utf-8"))
+        current = GraphSnapshot.model_validate_json(Path(args.current).read_text(encoding="utf-8"))
+        report = compare_snapshots(baseline, current)
+        rendered = json.dumps(report, indent=2, sort_keys=True)
+        if args.out:
+            Path(args.out).write_text(rendered + "\\n", encoding="utf-8")
+        else:
+            print(rendered)
+        raise SystemExit(0)
+    elif args.command == "reconcile-gremlin":
         from dataclasses import asdict
         from codemigrater.storage.reconcile import reconcile_from_environment
         result = reconcile_from_environment(graph_id=args.graph_id, dry_run=args.dry_run)
