@@ -124,10 +124,10 @@ def _manifest_dependencies(root: Path, graph_id: str) -> tuple[list[GraphNode], 
                         declarations.append(("maven", f"{group}:{artifact}:{version}", scope))
             else:
                 pattern = re.compile(
-                    r"""(?:implementation|api|compileOnly|runtimeOnly)\s*\(?\s*['"]([^:'"]+):([^:'"]+):([^'"]+)['"]"""
+                    r"""(testImplementation|testRuntimeOnly|implementation|api|compileOnly|runtimeOnly|annotationProcessor)\s*\(?\s*['"]([^:'"]+):([^:'"]+):([^'"]+)['"]"""
                 )
-                declarations.extend(("maven", f"{g}:{a}:{v}", "gradle")
-                                    for g, a, v in pattern.findall(raw))
+                declarations.extend(("maven", f"{g}:{a}:{v}", scope)
+                                    for scope, g, a, v in pattern.findall(raw))
             source_id = "manifest:" + hashlib.sha256(
                 manifest.relative_to(root).as_posix().encode()
             ).hexdigest()[:20]
