@@ -82,14 +82,22 @@ def scan_repository(root_path: str | Path, *, max_files: int = 5000,
         if not source_id:
             continue
         target_path: Path | None = None
-        if specifier.startswith("."):
+        if source_path.suffix.lower() == ".py":
+            if specifier.startswith("."):
+                level = len(specifier) - len(specifier.lstrip("."))
+                module = specifier.lstrip(".")
+                base = source_path.parent
+                for _ in range(max(level - 1, 0)):
+                    base = base.parent
+                candidate = base / module.replace(".", "/")
+            else:
+                candidate = root / specifier.replace(".", "/")
+            options = [Path(str(candidate) + ".py"), candidate / "__init__.py"]
+            target_path = next((option for option in options if option in file_ids), None)
+        elif specifier.startswith("."):
             candidate = (source_path.parent / specifier).resolve()
             options = [candidate, *[Path(str(candidate) + ext) for ext in SUPPORTED],
                        candidate / "__init__.py", candidate / "index.ts", candidate / "index.js"]
-            target_path = next((option for option in options if option in file_ids), None)
-        elif source_path.suffix.lower() == ".py":
-            candidate = root / specifier.replace(".", "/")
-            options = [Path(str(candidate) + ".py"), candidate / "__init__.py"]
             target_path = next((option for option in options if option in file_ids), None)
         elif source_path.suffix.lower() == ".java":
             suffix = specifier.replace(".", "/") + ".java"
