@@ -159,9 +159,27 @@ def _manifest_dependencies(root: Path, graph_id: str) -> tuple[list[GraphNode], 
                                                    evidence_type="lockfile_dependency", confidence=1.0)],
                         ))
             elif manifest.name.startswith("requirements") and manifest.suffix == ".txt":
-                for line in raw.splitlines():
-                    value = line.split("#", 1)[0].strip()
-                    if value and not value.startswith(("-", "http:", "https:")):
+                logical_lines: list[str] = []
+                pending = ""
+                for physical_line in raw.splitlines():
+                    # PEP 508 direct URLs may contain #sha256= or #egg= fragments.
+                    # In requirements files, an inline comment is separated by whitespace.
+                    uncommented = re.sub(r"\\s+#.*$", "", physical_line).strip()
+                    if not uncommented and not pending:
+                        continue
+                    continued = uncommented.endswith("\\\\")
+                    fragment = uncommented[:-1].rstrip() if continued else uncommented
+                    pending = (pending + " " + fragment).strip()
+                    if not continued:
+                        if pending:
+                            logical_lines.append(pending)
+                        pending = ""
+                if pending:
+                    warnings.append(f"Incomplete line continuation in dependency manifest: {manifest.name}")
+                for value in logical_lines:
+                    # Include directives and pip options require recursive/environmental
+                    # interpretation; retain no guessed dependency from those lines.
+                    if value and not value.startswith("-"):
                         declarations.append(("python", value, "runtime"))
             elif manifest.name == "package.json":
                 data = json.loads(raw)
