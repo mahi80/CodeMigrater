@@ -19,7 +19,7 @@ CodeMigrater is an independent architecture-discovery workbench. It scans suppor
 - Interface-ID evidence comparison, optional exact opaque interface-contract payload comparison, and policy-classified architecture drift reports.
 - Optional approved-baseline registry checks with exact graph/snapshot identity and approval metadata.
 - Consolidated governance report with explicit pass/fail/indeterminate semantics; missing runtime evidence never becomes a pass.
-- CI: lint, unit/API tests, PostgreSQL integration, repository policy gate and secret scanning. Gremlin adapter contract tests run in CI; live Gremlin server smoke testing remains a local/integration-environment check.
+- CI: lint, unit/API tests, PostgreSQL integration, live Gremlin Server projection/replacement integration, repository policy gate and secret scanning. The live Gremlin test uses a disposable TinkerPop 3.7.3 service in CI; Amazon Neptune TLS/IAM compatibility remains separately unverified.
 
 ## Architecture
 
