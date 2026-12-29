@@ -1,0 +1,32 @@
+import json
+import pytest
+from codemigrater.calm.validation import validate_calm_document
+
+
+def test_validation_uses_supplied_schema(tmp_path):
+    pytest.importorskip("jsonschema")
+    schema = {"$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "object", "required": ["name"],
+              "properties": {"name": {"type": "string"}}}
+    path = tmp_path / "schema.json"
+    path.write_text(json.dumps(schema), encoding="utf-8")
+    assert validate_calm_document({"name": "sample"}, path) == []
+    assert validate_calm_document({"name": 42}, path)
+
+
+def test_validation_resolves_only_local_schema_bundle_refs(tmp_path):
+    pytest.importorskip("jsonschema")
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    dependency = {"$id": "https://schemas.example.test/name.json",
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "string"}
+    (bundle / "name.json").write_text(json.dumps(dependency), encoding="utf-8")
+    root_schema = {"$id": "https://schemas.example.test/root.json",
+                   "$schema": "https://json-schema.org/draft/2020-12/schema",
+                   "type": "object", "properties": {
+                       "name": {"$ref": "https://schemas.example.test/name.json"}}}
+    path = tmp_path / "root.json"
+    path.write_text(json.dumps(root_schema), encoding="utf-8")
+    assert validate_calm_document({"name": "valid"}, path, bundle) == []
+    assert validate_calm_document({"name": 123}, path, bundle)

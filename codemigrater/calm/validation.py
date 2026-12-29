@@ -1,0 +1,51 @@
+"""Offline CALM/JSON Schema validation against an explicitly pinned local schema bundle."""
+from __future__ import annotations
+import json
+from pathlib import Path
+
+
+class CalmValidationUnavailable(RuntimeError):
+    pass
+
+
+def validate_calm_document(document: dict, schema_path: str | Path,
+                           schema_bundle_dir: str | Path | None = None) -> list[str]:
+    try:
+        from jsonschema import Draft202012Validator
+        from referencing import Registry, Resource
+    except ImportError as exc:
+        raise CalmValidationUnavailable(
+            "Install CodeMigrater with the 'calm' extra to validate JSON Schema documents."
+        ) from exc
+
+    schema_file = Path(schema_path).resolve(strict=True)
+    schema = json.loads(schema_file.read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
+    registry = Registry()
+    if schema_bundle_dir:
+        bundle = Path(schema_bundle_dir).resolve(strict=True)
+        if not bundle.is_dir():
+            raise ValueError("CALM schema bundle path must be a directory")
+        for candidate in sorted(bundle.rglob("*.json")):
+            if candidate.is_symlink():
+                continue
+            try:
+                resource_doc = json.loads(candidate.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            schema_id = resource_doc.get("$id")
+            if schema_id:
+                registry = registry.with_resource(schema_id, Resource.from_contents(resource_doc))
+    root_id = schema.get("$id")
+    if root_id:
+        registry = registry.with_resource(root_id, Resource.from_contents(schema))
+    validator = Draft202012Validator(schema, registry=registry)
+    try:
+        errors = sorted(validator.iter_errors(document),
+                        key=lambda error: list(map(str, error.absolute_path)))
+    except Exception as exc:
+        # Missing remote/bundled refs are an explicit validation setup error. No remote
+        # retrieval is attempted; this keeps validation deterministic and SSRF-safe.
+        raise ValueError(f"CALM schema bundle is incomplete or invalid: {exc.__class__.__name__}") from exc
+    return [f"{'.'.join(map(str, error.absolute_path)) or '$'}: {error.message}"
+            for error in errors]

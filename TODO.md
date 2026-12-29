@@ -1,0 +1,118 @@
+# CodeMigrater — Coding Bot Backlog
+
+This is the implementation backlog for the coding bot. Work through the phases in order unless a dependency requires otherwise. Keep changes isolated to this repository; do not modify SmartIDE, GraphBuilder or BlueDefence.
+
+## Working rules
+
+- Work on a dedicated feature branch; never push directly to `main`.
+- Preserve read-only source discovery: never execute scanned repository code.
+- Keep PostgreSQL as the durable source of truth and Gremlin as a rebuildable projection.
+- Keep security and governance gates deterministic. AI suggestions must never override hard policy failures.
+- Add tests and documentation with every feature. Do not claim a capability is complete until its acceptance criteria pass.
+- Keep secrets, tokens, credentials and private source contents out of logs, reports and test fixtures.
+- Use pinned, reproducible dependencies and schema versions. Disable untrusted remote schema resolution.
+- Open/update a draft PR with a concise summary, test evidence, limitations and migration notes. Do not merge without explicit maintainer approval.
+
+## Phase 1 — Source analysis and dependency intelligence
+
+- [ ] Replace/extend regex-only import extraction with language-aware AST parsers for Python, Java, JavaScript and TypeScript.
+- [ ] Preserve exact file, line, symbol and import evidence for every discovered relationship.
+- [ ] Handle aliases, relative imports, re-exports, package namespaces, conditional imports and common dynamic-import patterns; explicitly mark unresolved/ambiguous cases.
+- [ ] Parse dependency manifests and lockfiles where available (Python: pyproject.toml, requirements files, poetry.lock, uv.lock; Java: pom.xml, Gradle files; JS/TS: package.json and supported lockfiles).
+- [ ] Model direct, transitive (when lockfile evidence permits), dev and optional dependencies separately; retain version constraints and resolved versions without guessing.
+- [ ] Add language/plugin interfaces so parsers can be extended without changing the pipeline contract.
+- [ ] Add fixtures for monorepos, workspaces, generated code, symlinks, malformed files, large repositories and adversarial inputs.
+
+**Acceptance criteria**
+
+- [ ] Parser tests cover valid, invalid and ambiguous syntax for every supported language.
+- [ ] Every graph edge has provenance and a confidence/evidence classification.
+- [ ] Discovery remains bounded, deterministic, read-only and does not execute repository code.
+- [ ] Snapshot IDs change when relevant source or dependency evidence changes and remain stable for identical inputs under the documented identity rules.
+
+## Phase 2 — CALM import, semantics and architecture drift
+
+- [ ] Support importing CALM 1.3 documents using a complete, pinned official schema bundle.
+- [ ] Validate schema version, node/relation types, identifiers, references and required fields; produce actionable path-level diagnostics.
+- [ ] Add semantic checks beyond JSON Schema (duplicate IDs, dangling references, invalid composition, unsupported relation semantics and policy constraints).
+- [ ] Preserve unknown vendor extensions safely and round-trip supported CALM documents without silently dropping data.
+- [ ] Map discovered source evidence to CALM nodes/relationships only where evidence justifies the mapping; do not infer runtime connectivity from static imports.
+- [ ] Implement baseline-vs-current architecture drift reports: added/removed/changed components, dependencies, interfaces and metadata.
+- [ ] Classify drift by severity and evidence; support explicit, auditable baseline selection and machine-readable JSON output.
+- [ ] Add golden CALM fixtures, invalid-document fixtures, round-trip tests and drift regression tests.
+
+**Acceptance criteria**
+
+- [ ] Offline validation works with network access disabled and a pinned, complete schema bundle.
+- [ ] Import/export round trips preserve supported fields and extensions.
+- [ ] Drift output is deterministic, traceable to evidence and distinguishes observed changes from heuristic changes.
+
+## Phase 3 — Gremlin runtime integration and graph reconciliation
+
+- [ ] Add a real Gremlin Server integration test profile using the pinned TinkerPop version in Docker Compose.
+- [ ] Test vertex and edge creation, parameter binding, idempotent upserts, snapshot replacement and cleanup against a live server.
+- [ ] Test reconnects, timeouts, unavailable server, partial writes and retry behavior.
+- [ ] Implement reconciliation/rebuild from PostgreSQL snapshots into an empty or stale Gremlin graph.
+- [ ] Define graph schema/index assumptions and document supported Gremlin Server/Neptune compatibility separately.
+- [ ] Add CI service health checks and bounded startup/readiness waits; keep live integration tests in a dedicated CI job if they are too heavy for the default job.
+
+**Acceptance criteria**
+
+- [ ] Live Gremlin integration suite passes against the pinned local server.
+- [ ] Re-running projection is idempotent and reconciliation repairs missing/stale graph data.
+- [ ] Failures are observable and do not falsely report a successful durable snapshot.
+
+## Phase 4 — Security analysis, access control and tenancy
+
+- [ ] Integrate established SAST tooling for supported languages with pinned versions and normalized findings.
+- [ ] Add SCA/dependency vulnerability scanning using lockfile/SBOM evidence and a documented vulnerability database update policy.
+- [ ] Generate CycloneDX or SPDX SBOMs; attach provenance and scanner versions to reports.
+- [ ] Define severity mapping, suppression/waiver workflow, expiry, reviewer identity and audit trail.
+- [ ] Implement authentication and RBAC for viewer, analyst, maintainer and administrator roles.
+- [ ] Add tenant isolation for repositories, snapshots, graph namespaces, policies, reports and API access.
+- [ ] Enforce authorization server-side on every endpoint and background job; test cross-tenant access denial.
+- [ ] Add secure secret/config handling, rate limits, request size limits, audit logging and safe error responses.
+- [ ] Threat-model the scanner, archive/path handling, schema validation, graph queries and multi-tenant boundaries.
+
+**Acceptance criteria**
+
+- [ ] SAST/SCA findings are reproducible, deduplicated and traceable to source/manifest evidence.
+- [ ] RBAC and tenant-isolation tests demonstrate that unauthorized users cannot read or mutate another tenant's data.
+- [ ] Security gates fail closed for configured blocking severities while supporting approved, expiring waivers.
+
+## Phase 5 — Production readiness, deployment and operations
+
+- [ ] Provide production Docker images with non-root users, minimal base images, pinned dependencies and health checks.
+- [ ] Add deployment profiles and documented reference deployment for a supported environment; keep secrets external to images and source control.
+- [ ] Add structured logs, metrics, tracing and correlation IDs across API, scan pipeline, PostgreSQL and Gremlin.
+- [ ] Add readiness/liveness probes, graceful shutdown, bounded job execution, cancellation and back-pressure.
+- [ ] Define PostgreSQL migrations, backup/restore procedures, retention policies and tested recovery objectives.
+- [ ] Document Gremlin rebuild/recovery from PostgreSQL and verify recovery after graph data loss.
+- [ ] Add load, concurrency, large-repository and resource-exhaustion tests with documented limits.
+- [ ] Add operational runbooks for deployment, upgrade, rollback, incident response and data recovery.
+- [ ] Verify TLS, IAM/credential rotation and network boundaries for the selected deployment target; do not claim AWS Neptune support until tested against it.
+
+**Acceptance criteria**
+
+- [ ] A clean environment can be deployed from documented instructions without manual source edits.
+- [ ] Backup restore and Gremlin rebuild are demonstrated in automated or repeatable integration tests.
+- [ ] Dashboards/alerts expose scan failures, queue depth, latency, storage health and security-gate outcomes.
+
+## Phase 6 — Final end-to-end verification and release
+
+- [ ] Add a single documented end-to-end scenario: scan a fixture repository, build source and architecture graphs, persist PostgreSQL snapshots, project to Gremlin, export and validate CALM, run governance/security gates, compare architecture drift and inspect results in the HTMX UI.
+- [ ] Run the full test matrix on the latest commit, including live PostgreSQL and Gremlin integration profiles.
+- [ ] Run dependency, container and secret scans on the release candidate.
+- [ ] Verify README, API docs, architecture diagrams, configuration reference and known limitations match actual behavior.
+- [ ] Publish a release checklist and versioned release notes with supported language/runtime/database matrix.
+- [ ] Keep PR draft until all blocking acceptance criteria pass; request maintainer review before merge.
+
+## Deferred / explicitly out of scope until separately approved
+
+- [ ] AI/LLM-assisted modernization recommendations or code transformation agents. If introduced, they must be advisory, sandboxed, evidence-linked and subject to deterministic policy gates and human approval.
+- [ ] Automated source-code rewriting or migration execution.
+- [ ] Claims of full language coverage, complete SAST/SCA/DAST, production certification or universal cloud graph compatibility without corresponding tests and evidence.
+
+## Bot progress log
+
+Record each completed phase here with commit SHA, test commands/results, known gaps and PR link. Update checkboxes only when the acceptance criteria are met.
