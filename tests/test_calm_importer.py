@@ -59,3 +59,14 @@ def test_calm_import_rejects_semantically_invalid_relationship_refs():
         assert "unknown node 'missing'" in str(exc)
     else:
         raise AssertionError("Expected invalid CALM reference to be rejected")
+
+
+def test_calm_import_preserves_document_level_metadata_and_extensions():
+    source = document()
+    source["x-document-extension"] = {"owner": "platform"}
+    snapshot = calm_document_to_snapshot(source)
+    document_node = next(node for node in snapshot.nodes if node.type == "calm_document")
+    assert document_node.properties["metadata"] == source["metadata"]
+    assert document_node.properties["top_level_extensions"]["x-document-extension"] == {
+        "owner": "platform"
+    }
