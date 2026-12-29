@@ -78,7 +78,10 @@ def test_live_gremlin_projection_replacement_and_graph_isolation():
     finally:
         try:
             verifier.submit(
-                "g.E().has('graph_id', gid).drop().iterate(); "
+                "g.E().has('graph_id', gid).drop().iterate()",
+                bindings={"gid": graph_id},
+            ).all().result()
+            verifier.submit(
                 "g.V().has('graph_id', gid).drop().iterate()",
                 bindings={"gid": graph_id},
             ).all().result()
