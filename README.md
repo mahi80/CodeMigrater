@@ -18,6 +18,7 @@ CodeMigrater is an independent architecture-discovery workbench. It scans suppor
 - CALM baseline comparison using explicit identity mappings; runtime connectivity requires runtime-provenance evidence.
 - Interface-ID evidence comparison and policy-classified architecture drift reports.
 - Optional approved-baseline registry checks with exact graph/snapshot identity and approval metadata.
+- Consolidated governance report with explicit pass/fail/indeterminate semantics; missing runtime evidence never becomes a pass.
 - CI: lint, unit/API tests, PostgreSQL integration, repository policy gate and secret scanning. Gremlin adapter contract tests run in CI; live Gremlin server smoke testing remains a local/integration-environment check.
 
 ## Architecture
@@ -120,6 +121,7 @@ Open http://127.0.0.1:8000. For persisted pipeline mode, start services with `do
 - `POST /v1/architecture/drift` — compare baseline/current snapshots and optionally apply deterministic severity rules.
 - `POST /v1/security/scan` — scan selected files for supported credential patterns; values are redacted.
 - `POST /v1/governance/evaluate` — evaluate deterministic governance rules.
+- `POST /v1/governance/report` — combine architecture policy, optional CALM comparison and optional baseline/current drift into one evidence-aware report (`pass`, `fail` or `indeterminate`).
 - `POST /v1/storage/snapshot` — persist a supplied graph snapshot.
 - `GET /health` — service health.
 
