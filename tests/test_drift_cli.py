@@ -54,3 +54,30 @@ def test_drift_cli_rejects_unexpected_baseline_snapshot_id(tmp_path, monkeypatch
 
     with pytest.raises(SystemExit, match="does not match"):
         main()
+
+
+def test_drift_cli_requires_and_reports_registered_baseline(tmp_path, monkeypatch):
+    baseline = tmp_path / "baseline.json"
+    current = tmp_path / "current.json"
+    registry = tmp_path / "registry.json"
+    output = tmp_path / "report.json"
+    write_snapshot(baseline, "approved-1", "Payments")
+    write_snapshot(current, "head-2", "Payments")
+    registry.write_text(json.dumps({
+        "registry_version": "1",
+        "baselines": [{
+            "graph_id": "repo:cli", "snapshot_id": "approved-1",
+            "approved_by": "review-board",
+            "approved_at": "2026-12-20T10:00:00Z",
+        }],
+    }), encoding="utf-8")
+    monkeypatch.setattr("sys.argv", [
+        "codemigrater", "drift", str(baseline), str(current),
+        "--baseline-registry", str(registry), "--out", str(output),
+    ])
+
+    with pytest.raises(SystemExit) as exit_info:
+        main()
+    assert exit_info.value.code == 0
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["baseline_approval"]["approved_by"] == "review-board"
