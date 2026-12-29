@@ -18,7 +18,7 @@ This is the implementation backlog for the coding bot. Work through the phases i
 - [ ] Replace/extend regex-only import extraction with language-aware AST parsers for Python, Java, JavaScript and TypeScript (Python now uses `ast` for valid syntax; Java/JavaScript/TypeScript remain regex-based).
 - [ ] Preserve exact file, line, symbol and import evidence for every discovered relationship.
 - [ ] Handle aliases, relative imports, re-exports, package namespaces, conditional imports and common dynamic-import patterns; explicitly mark unresolved/ambiguous cases.
-- [ ] Expand dependency manifest and lockfile parsing (initial support: pyproject.toml project dependencies/optional groups, requirements.txt, package.json dependencies/dev/optional/peer, Maven pom.xml, Gradle `implementation`/`api`/`compileOnly`/`runtimeOnly` and test/annotation configurations; requirements variants, Poetry/uv lockfiles, npm/pnpm/yarn lockfiles, Gradle dependency catalogs and workspace resolution remain).
+- [ ] Expand dependency manifest and lockfile parsing (initial support: pyproject.toml project dependencies/optional groups, requirements*.txt, package.json dependencies/dev/optional/peer, Maven pom.xml, Gradle common configurations, and package/version evidence from uv.lock and poetry.lock; Poetry transitive edges, npm/pnpm/yarn lockfiles, Gradle dependency catalogs and workspace resolution remain).
 - [ ] Model direct, transitive (when lockfile evidence permits), dev and optional dependencies separately; retain version constraints and resolved versions without guessing. Initial direct declarations and selected scopes are represented; transitive and resolved-version evidence is not implemented.
 - [ ] Add language/plugin interfaces so parsers can be extended without changing the pipeline contract.
 - [ ] Add fixtures for monorepos, workspaces, generated code, symlinks, malformed files, large repositories and adversarial inputs. Basic malformed-manifest warnings and common ecosystem fixtures are now covered.
@@ -51,8 +51,8 @@ This is the implementation backlog for the coding bot. Work through the phases i
 
 ## Phase 3 — Gremlin runtime integration and graph reconciliation
 
-- [x] Add a real Gremlin Server integration test profile using the pinned TinkerPop 3.7.3 service in GitHub Actions (first CI execution is pending).
-- [x] Add live tests for vertex/edge creation, parameter binding, snapshot replacement, stale-record removal and cleanup; live CI pass is pending.
+- [x] Add a real Gremlin Server integration test profile using the pinned TinkerPop 3.7.3 service in GitHub Actions.
+- [x] Add live tests for vertex/edge creation, parameter binding, snapshot replacement, stale-record removal and cleanup; both push and pull-request CI workflows passed on commit `44afb20`.
 - [ ] Test reconnects, timeouts, unavailable server, partial writes and retry behavior.
 - [x] Implement reconciliation/rebuild from PostgreSQL snapshots into an empty or stale Gremlin graph (CLI + mocked unit coverage; live Gremlin recovery verification remains pending).
 - [ ] Define graph schema/index assumptions and document supported Gremlin Server/Neptune compatibility separately.
@@ -60,7 +60,7 @@ This is the implementation backlog for the coding bot. Work through the phases i
 
 **Acceptance criteria**
 
-- [ ] Live Gremlin integration suite passes against the pinned local server.
+- [x] Live Gremlin integration suite passes against the pinned local server (both push and pull-request workflows green on `44afb20`).
 - [ ] Re-running projection is idempotent and reconciliation repairs missing/stale graph data.
 - [ ] Failures are observable and do not falsely report a successful durable snapshot.
 
