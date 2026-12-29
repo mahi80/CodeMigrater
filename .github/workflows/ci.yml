@@ -25,7 +25,7 @@ jobs:
       - name: Unit and API tests
         run: pytest
       - name: Repository discovery and policy gate
-        run: python scripts/ci_gate.py . examples/policy.json
+        run: python scripts/ci_gate.py . examples/policy.json --out codemigrater-ci-graph.json
       - name: Upload graph snapshot
         if: always()
         uses: actions/upload-artifact@v4
