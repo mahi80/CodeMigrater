@@ -115,3 +115,56 @@ def compare_snapshots(baseline: GraphSnapshot, current: GraphSnapshot) -> dict[s
             "No severity or risk score is inferred by this report.",
         ],
     }
+
+
+def classify_drift(report: dict[str, Any], policy: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Attach deterministic policy severities to drift records.
+
+    Rules match entity_kind (node/relationship), change_kind (added/removed/changed)
+    and optional entity_type. First matching rule wins in document order. Unmatched
+    changes remain informational; no runtime impact or risk is inferred.
+    """
+    policy = policy or {}
+    rules = policy.get("drift_rules", [])
+    if not isinstance(rules, list):
+        raise ValueError("drift_rules must be an array")
+
+    classified = 0
+    for entity_kind in ("nodes", "relationships"):
+        for change_kind in ("added", "removed", "changed"):
+            for item in report.get(entity_kind, {}).get(change_kind, []):
+                state = item.get("state", {})
+                entity_type = state.get("type")
+                if change_kind == "changed":
+                    entity_type = item.get("current_type") or entity_type
+                    if entity_type is None:
+                        # The state type is included in the change list when changed.
+                        type_change = next((c for c in item.get("changes", []) if c.get("field") == "type"), None)
+                        entity_type = (type_change or {}).get("after")
+                severity = "info"
+                matched_rule = None
+                for rule in rules:
+                    if rule.get("entity_kind") not in (entity_kind, "any"):
+                        continue
+                    if rule.get("change_kind") not in (change_kind, "any"):
+                        continue
+                    expected_type = rule.get("entity_type")
+                    if expected_type and expected_type != entity_type:
+                        continue
+                    severity = rule.get("severity", "warning")
+                    matched_rule = rule.get("id")
+                    break
+                item["severity"] = severity
+                item["severity_rule"] = matched_rule
+                classified += 1
+
+    report["classification"] = {
+        "policy_name": policy.get("name"),
+        "classified_changes": classified,
+        "unmatched_default": "info",
+        "method": "first matching deterministic drift_rules entry",
+    }
+    report["limitations"].append(
+        "Drift severities are policy labels, not inferred runtime impact or quantified risk."
+    )
+    return report
