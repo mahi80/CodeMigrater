@@ -42,3 +42,28 @@ def test_postgres_persists_snapshot_nodes_and_relationships():
             "SELECT count(*) FROM cm_graph_relationships WHERE snapshot_id=%s",
             (snapshot.snapshot_id,),
         ).fetchone()[0] == 1
+
+
+@pytest.mark.integration
+def test_gremlin_projects_snapshot_vertices_and_edges():
+    endpoint = os.getenv("CODEMIGRATER_TEST_GREMLIN_URL")
+    if not endpoint:
+        pytest.skip("Gremlin integration endpoint not configured")
+    from codemigrater.storage.gremlin import GremlinSnapshotStore
+    from gremlin_python.driver.client import Client
+
+    snapshot = sample_snapshot()
+    store = GremlinSnapshotStore(endpoint)
+    try:
+        store.write_snapshot(snapshot)
+    finally:
+        store.close()
+    client = Client(endpoint, "g")
+    try:
+        count = client.submit(
+            "g.V().has('CM_Node','id',src).outE('CM_REL').has('id',rid).count()",
+            bindings={"src": "n1", "rid": "r1"},
+        ).all().result()[0]
+        assert count == 1
+    finally:
+        client.close()
