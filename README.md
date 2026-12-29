@@ -118,6 +118,15 @@ Open http://127.0.0.1:8000. For persisted pipeline mode, start services with `do
 
 ## CLI and quality gates
 
+Compare two snapshots and produce an evidence-linked architecture drift report:
+
+```bash
+codemigrater drift baseline.json current.json --out drift-report.json
+```
+
+See [docs/storage.md](docs/storage.md) for report semantics and limitations.
+
+
 Rebuild the current Gremlin projection from the latest durable PostgreSQL snapshots:
 
 ```bash
