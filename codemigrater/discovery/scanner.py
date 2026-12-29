@@ -1,6 +1,7 @@
 """Read-only, bounded source discovery. No discovered code is executed."""
 from __future__ import annotations
 import hashlib
+import json
 import os
 import re
 from pathlib import Path
@@ -71,7 +72,8 @@ def scan_repository(root_path: str | Path, *, max_files: int = 5000,
         file_id = "file:" + graph_id + ":" + hashlib.sha256(rel.encode()).hexdigest()[:20]
         file_ids[path] = file_id
         nodes.append(GraphNode(id=file_id, type="source_file", label=path.name,
-            properties={"path": rel, "language": language, "loc": len(content.splitlines())},
+            properties={"path": rel, "language": language, "loc": len(content.splitlines()),
+                        "content_sha256": hashlib.sha256(content.encode("utf-8")).hexdigest()},
             provenance=[Provenance(file_path=rel, evidence_type="file_inventory", confidence=1.0)]))
         for pattern in IMPORT_PATTERNS[language]:
             for match in pattern.finditer(content):
@@ -117,6 +119,10 @@ def scan_repository(root_path: str | Path, *, max_files: int = 5000,
                     properties={"specifier": specifier},
                     provenance=[Provenance(file_path=relative_paths[source_path], line=line,
                                            evidence_type="static_import_pattern", confidence=0.85)]))
-    seed = "|".join(sorted(n.id for n in nodes)) + "|" + "|".join(sorted(r.id for r in relationships))
+    seed_payload = {
+        "nodes": [n.model_dump(mode="json") for n in sorted(nodes, key=lambda item: item.id)],
+        "relationships": [r.model_dump(mode="json") for r in sorted(relationships, key=lambda item: item.id)],
+    }
+    seed = json.dumps(seed_payload, sort_keys=True, separators=(",", ":"))
     return GraphSnapshot(graph_id=graph_id, snapshot_id=hashlib.sha256(seed.encode()).hexdigest()[:24],
                          source=str(root), nodes=nodes, relationships=relationships, warnings=warnings)
