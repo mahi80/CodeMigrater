@@ -1,0 +1,12 @@
+{
+  "registry_version": "1",
+  "baselines": [
+    {
+      "graph_id": "repo:payments",
+      "snapshot_id": "approved-2026-12",
+      "approved_by": "architecture-board",
+      "approved_at": "2026-12-20T10:00:00Z",
+      "approval_reference": "ADR-042"
+    }
+  ]
+}

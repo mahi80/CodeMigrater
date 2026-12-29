@@ -78,3 +78,31 @@ def test_gremlin_projects_snapshot_vertices_and_edges():
         assert count == 1
     finally:
         client.close()
+
+
+@pytest.mark.integration
+def test_postgres_replaces_removed_nodes_and_relationships_for_same_snapshot_id():
+    dsn = os.getenv("CODEMIGRATER_TEST_POSTGRES_DSN")
+    if not dsn:
+        pytest.skip("PostgreSQL integration DSN not configured")
+    store = PostgresSnapshotStore(dsn)
+    store.initialize()
+    snapshot = sample_snapshot()
+    store.write_snapshot(snapshot)
+
+    replacement = snapshot.model_copy(update={
+        "nodes": snapshot.nodes[:1],
+        "relationships": [],
+    })
+    store.write_snapshot(replacement)
+
+    import psycopg
+    with psycopg.connect(dsn) as conn:
+        assert conn.execute(
+            "SELECT count(*) FROM cm_graph_nodes WHERE snapshot_id=%s",
+            (snapshot.snapshot_id,),
+        ).fetchone()[0] == 1
+        assert conn.execute(
+            "SELECT count(*) FROM cm_graph_relationships WHERE snapshot_id=%s",
+            (snapshot.snapshot_id,),
+        ).fetchone()[0] == 0

@@ -1,0 +1,32 @@
+{
+  "name": "production-architecture-boundaries",
+  "drift_rules": [
+    {
+      "id": "DATABASE-REMOVED",
+      "entity_kind": "nodes",
+      "change_kind": "removed",
+      "entity_type": "database",
+      "severity": "critical"
+    },
+    {
+      "id": "SERVICE-REMOVED",
+      "entity_kind": "nodes",
+      "change_kind": "removed",
+      "entity_type": "service",
+      "severity": "error"
+    },
+    {
+      "id": "RUNTIME-EDGE-REMOVED",
+      "entity_kind": "relationships",
+      "change_kind": "removed",
+      "severity": "warning"
+    },
+    {
+      "id": "SERVICE-CHANGED",
+      "entity_kind": "nodes",
+      "change_kind": "changed",
+      "entity_type": "service",
+      "severity": "warning"
+    }
+  ]
+}

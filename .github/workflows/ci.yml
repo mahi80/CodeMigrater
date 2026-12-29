@@ -6,12 +6,16 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: codemigrater-${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
 jobs:
   quality-and-governance:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       CODEMIGRATER_TEST_POSTGRES_DSN: postgresql://codemigrater:codemigrater-test@localhost:5432/codemigrater_test
+      CODEMIGRATER_TEST_GREMLIN_URL: ws://localhost:8182/gremlin
     services:
       postgres:
         image: postgres:16
@@ -26,6 +30,10 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 20
+      gremlin:
+        image: tinkerpop/gremlin-server:3.7.3
+        ports:
+          - 8182:8182
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,10 +44,23 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev,calm]"
+      - name: Wait for Gremlin Server
+        run: |
+          for attempt in $(seq 1 60); do
+            if timeout 2 bash -c '</dev/tcp/127.0.0.1/8182' 2>/dev/null; then
+              echo "Gremlin Server is accepting TCP connections"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Gremlin Server did not become ready on port 8182" >&2
+          exit 1
       - name: Lint
         run: ruff check --select E4,E7,E9,F codemigrater tests scripts
       - name: Unit and API tests
         run: pytest
+      - name: Live Gremlin integration
+        run: pytest -m integration tests/test_gremlin_live.py
       - name: Repository discovery and policy gate
         run: python scripts/ci_gate.py . examples/policy.json --out codemigrater-ci-graph.json
       - name: Security-as-code gate

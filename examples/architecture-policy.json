@@ -1,0 +1,16 @@
+{
+  "rules": [
+    {
+      "id": "ARCH-DB-001",
+      "kind": "require_node_type",
+      "severity": "error",
+      "node_type": "database"
+    },
+    {
+      "id": "ARCH-EDGE-001",
+      "kind": "forbid_relationship_type",
+      "severity": "critical",
+      "relationship_type": "unapproved_runtime_call"
+    }
+  ]
+}

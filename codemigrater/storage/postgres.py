@@ -57,10 +57,17 @@ class PostgresSnapshotStore:
                 """INSERT INTO cm_graph_snapshots
                    (snapshot_id, graph_id, schema_version, source, created_at, payload)
                    VALUES (%s,%s,%s,%s,%s,%s::jsonb)
-                   ON CONFLICT(snapshot_id) DO UPDATE SET payload=EXCLUDED.payload""",
+                   ON CONFLICT(snapshot_id) DO UPDATE SET graph_id=EXCLUDED.graph_id,\n                   schema_version=EXCLUDED.schema_version,source=EXCLUDED.source,\n                   created_at=EXCLUDED.created_at,payload=EXCLUDED.payload""",
                 (snapshot.snapshot_id, snapshot.graph_id, snapshot.schema_version,
                  snapshot.source, snapshot.created_at, json.dumps(payload)),
             )
+            # A snapshot ID is a complete replacement unit. Delete its previous
+            # normalized projection inside this transaction so removed entities
+            # cannot survive a retry or a corrected snapshot payload.
+            conn.execute("DELETE FROM cm_graph_relationships WHERE snapshot_id=%s",
+                         (snapshot.snapshot_id,))
+            conn.execute("DELETE FROM cm_graph_nodes WHERE snapshot_id=%s",
+                         (snapshot.snapshot_id,))
             for node in snapshot.nodes:
                 conn.execute(
                     """INSERT INTO cm_graph_nodes
@@ -84,3 +91,33 @@ class PostgresSnapshotStore:
                     (snapshot.snapshot_id,rel.id,rel.source_id,rel.target_id,rel.type,
                      json.dumps(rel.properties),json.dumps([p.model_dump(mode="json") for p in rel.provenance])),
                 )
+
+    def list_latest_snapshots(self, graph_id: str | None = None) -> list[GraphSnapshot]:
+        """Load the newest durable snapshot for each graph identity.
+
+        Reconciliation intentionally projects the latest state per graph_id;
+        historical snapshots remain available in PostgreSQL but are not replayed
+        into the current-state Gremlin projection.
+        """
+        query = """
+            SELECT DISTINCT ON (graph_id) payload
+            FROM cm_graph_snapshots
+            {where_clause}
+            ORDER BY graph_id, created_at DESC, snapshot_id DESC
+        """
+        if graph_id is None:
+            sql = query.format(where_clause="")
+            params = ()
+        else:
+            sql = query.format(where_clause="WHERE graph_id = %s")
+            params = (graph_id,)
+        with self._psycopg.connect(self._dsn) as conn:
+            rows = conn.execute(sql, params).fetchall()
+        snapshots = []
+        for row in rows:
+            payload = row[0]
+            if isinstance(payload, str):
+                payload = json.loads(payload)
+            snapshots.append(GraphSnapshot.model_validate(payload))
+        return snapshots
+

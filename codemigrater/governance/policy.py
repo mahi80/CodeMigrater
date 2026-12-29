@@ -25,6 +25,23 @@ def evaluate_policies(graph: GraphSnapshot, policy: dict[str, Any]) -> PolicyRes
                         subject=rel.source_id,
                         evidence=rel.provenance,
                     ))
+        elif kind == "require_node_type":
+            required_type = str(rule.get("node_type", ""))
+            if required_type and not any(node.type == required_type for node in graph.nodes):
+                findings.append(PolicyFinding(
+                    rule_id=rule_id, severity=severity,
+                    message=f"Required architecture node type is missing: {required_type}",
+                    subject=graph.graph_id,
+                ))
+        elif kind == "forbid_relationship_type":
+            forbidden_type = str(rule.get("relationship_type", ""))
+            for rel in graph.relationships:
+                if forbidden_type and rel.type == forbidden_type:
+                    findings.append(PolicyFinding(
+                        rule_id=rule_id, severity=severity,
+                        message=f"Relationship type is prohibited: {forbidden_type}",
+                        subject=rel.id, evidence=rel.provenance,
+                    ))
         elif kind == "require_tests":
             paths = [str(n.properties.get("path", "")).lower() for n in graph.nodes]
             if not any("test" in p or p.startswith("spec/") for p in paths):
@@ -53,4 +70,8 @@ def validate_policy_document(document: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(f"Policy rule at index {index} requires id and kind")
         if rule.get("severity", "error") not in {"info", "warning", "error", "critical"}:
             raise ValueError(f"Policy rule {rule.get('id')} has invalid severity")
+        if rule["kind"] == "require_node_type" and not isinstance(rule.get("node_type"), str):
+            raise ValueError(f"Policy rule {rule.get('id')} requires a string node_type")
+        if rule["kind"] == "forbid_relationship_type" and not isinstance(rule.get("relationship_type"), str):
+            raise ValueError(f"Policy rule {rule.get('id')} requires a string relationship_type")
     return document
