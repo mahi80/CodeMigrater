@@ -252,3 +252,46 @@ def test_requirements_parser_warns_on_unfinished_continuation(tmp_path):
     (tmp_path / "requirements-dev.txt").write_text("package-a>=1.0 \\\n", encoding="utf-8")
     graph = scan_repository(tmp_path)
     assert any("Incomplete line continuation" in warning for warning in graph.warnings)
+
+
+def test_java_ast_imports_ignore_comments_strings_and_preserve_static_imports(tmp_path):
+    package_dir = tmp_path / "com" / "acme"
+    package_dir.mkdir(parents=True)
+    (package_dir / "Helper.java").write_text(
+        "package com.acme;\npublic class Helper {}\n", encoding="utf-8"
+    )
+    (package_dir / "Main.java").write_text(
+        "// import fake.comment.Dependency;\n"
+        "package com.acme;\n"
+        "import com.acme.Helper;\n"
+        "import java.util.*;\n"
+        "import static java.util.Collections.emptyList;\n"
+        "class Main { String example = \"import fake.string.Dependency;\"; }\n",
+        encoding="utf-8",
+    )
+    graph = scan_repository(tmp_path)
+    edges = [rel for rel in graph.relationships
+             if rel.provenance[0].file_path == "com/acme/Main.java"]
+    specifiers = {rel.properties["specifier"] for rel in edges}
+    assert "com.acme.Helper" in specifiers
+    assert "java.util.*" in specifiers
+    assert "static java.util.Collections.emptyList" in specifiers
+    assert "fake.comment.Dependency" not in specifiers
+    assert "fake.string.Dependency" not in specifiers
+    local = next(rel for rel in edges if rel.properties["specifier"] == "com.acme.Helper")
+    assert local.type == "imports"
+    assert local.provenance[0].line == 3
+    assert local.provenance[0].evidence_type == "java_ast_import"
+    assert local.provenance[0].confidence == 1.0
+
+
+def test_java_ast_reports_syntax_errors_and_retains_valid_imports(tmp_path):
+    (tmp_path / "Main.java").write_text(
+        "import java.util.List;\nclass Main { void broken( { }\n",
+        encoding="utf-8",
+    )
+    graph = scan_repository(tmp_path)
+    assert any(rel.properties.get("specifier") == "java.util.List"
+               for rel in graph.relationships)
+    assert any("Java AST parsing reported syntax errors; partial imports retained"
+               in warning for warning in graph.warnings)
