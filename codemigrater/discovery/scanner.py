@@ -131,21 +131,29 @@ def _manifest_dependencies(root: Path, graph_id: str) -> tuple[list[GraphNode], 
                     parent = next((item for item in parent_matches if item[1] == parent_version), None)
                     if parent is None:
                         continue
-                    dependencies = package.get("dependencies", []) if manifest.name == "uv.lock" else []
-                    if not isinstance(dependencies, list):
-                        continue
-                    for item in dependencies:
-                        if not isinstance(item, dict) or not isinstance(item.get("name"), str):
-                            continue
-                        matches = locked.get(item["name"].lower().replace("_", "-"), [])
+                    dependencies = package.get("dependencies", [])
+                    dependency_items: list[tuple[str, str | None]] = []
+                    if manifest.name == "uv.lock" and isinstance(dependencies, list):
+                        dependency_items.extend(
+                            (item["name"], item.get("specifier"))
+                            for item in dependencies
+                            if isinstance(item, dict) and isinstance(item.get("name"), str)
+                        )
+                    elif manifest.name == "poetry.lock" and isinstance(dependencies, dict):
+                        dependency_items.extend(
+                            (name, value.get("version") if isinstance(value, dict) else value)
+                            for name, value in dependencies.items()
+                            if isinstance(name, str) and name.lower() != "python"
+                        )
+                    for dependency_name, specifier in dependency_items:
+                        matches = locked.get(dependency_name.lower().replace("_", "-"), [])
                         if len(matches) != 1:
                             continue
                         child = matches[0]
                         relationships.append(GraphRelationship(
                             id="rel:" + hashlib.sha256(f"{parent[2]}|{child[2]}".encode()).hexdigest()[:24],
                             source_id=parent[2], target_id=child[2], type="lockfile_depends_on",
-                            properties={"evidence": manifest.name,
-                                        "specifier": item.get("specifier")},
+                            properties={"evidence": manifest.name, "specifier": specifier},
                             provenance=[Provenance(file_path=manifest.relative_to(root).as_posix(),
                                                    evidence_type="lockfile_dependency", confidence=1.0)],
                         ))
