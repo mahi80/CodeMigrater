@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import tomllib
 from pathlib import Path
 from typing import Iterable
 from codemigrater.models import GraphNode, GraphRelationship, GraphSnapshot, Provenance
@@ -60,6 +61,109 @@ def _python_imports(content: str) -> list[tuple[str, int]]:
             elif prefix:
                 imports.extend((prefix + alias.name, node.lineno) for alias in node.names)
     return sorted(imports, key=lambda item: item[1])
+
+
+
+def _manifest_dependencies(root: Path, graph_id: str) -> tuple[list[GraphNode], list[GraphRelationship], list[str]]:
+    """Read bounded, declarative dependency metadata without executing build tooling."""
+    nodes: list[GraphNode] = []
+    relationships: list[GraphRelationship] = []
+    warnings: list[str] = []
+    manifests = [
+        root / "pyproject.toml",
+        root / "requirements.txt",
+        root / "package.json",
+        root / "pom.xml",
+        root / "build.gradle",
+        root / "build.gradle.kts",
+    ]
+    for manifest in manifests:
+        if not manifest.is_file() or manifest.is_symlink():
+            continue
+        try:
+            if manifest.stat().st_size > 1_000_000:
+                warnings.append(f"Skipped oversized dependency manifest: {manifest.name}")
+                continue
+            raw = manifest.read_text(encoding="utf-8", errors="strict")
+            declarations: list[tuple[str, str, str]] = []
+            if manifest.name == "pyproject.toml":
+                data = tomllib.loads(raw)
+                project = data.get("project", {})
+                if isinstance(project, dict):
+                    for item in project.get("dependencies", []) or []:
+                        if isinstance(item, str):
+                            declarations.append(("python", item, "runtime"))
+                    optional = project.get("optional-dependencies", {})
+                    if isinstance(optional, dict):
+                        for group, values in optional.items():
+                            if isinstance(values, list):
+                                declarations.extend(("python", item, f"optional:{group}")
+                                                    for item in values if isinstance(item, str))
+            elif manifest.name == "requirements.txt":
+                for line in raw.splitlines():
+                    value = line.split("#", 1)[0].strip()
+                    if value and not value.startswith(("-", "http:", "https:")):
+                        declarations.append(("python", value, "runtime"))
+            elif manifest.name == "package.json":
+                data = json.loads(raw)
+                for section, kind in (("dependencies", "runtime"),
+                                      ("devDependencies", "dev"),
+                                      ("optionalDependencies", "optional"),
+                                      ("peerDependencies", "peer")):
+                    values = data.get(section, {})
+                    if isinstance(values, dict):
+                        declarations.extend(("npm", f"{name}@{version}", kind)
+                                            for name, version in values.items()
+                                            if isinstance(version, str))
+            elif manifest.name == "pom.xml":
+                import xml.etree.ElementTree as ET
+                document = ET.fromstring(raw)
+                ns = {"m": "http://maven.apache.org/POM/4.0.0"}
+                for dep in document.findall(".//m:dependencies/m:dependency", ns):
+                    group = dep.findtext("m:groupId", default="", namespaces=ns)
+                    artifact = dep.findtext("m:artifactId", default="", namespaces=ns)
+                    version = dep.findtext("m:version", default="", namespaces=ns)
+                    scope = dep.findtext("m:scope", default="compile", namespaces=ns)
+                    if group and artifact:
+                        declarations.append(("maven", f"{group}:{artifact}:{version}", scope))
+            else:
+                pattern = re.compile(
+                    r"""(?:implementation|api|compileOnly|runtimeOnly)\\s*\\(?\\s*['"]([^:'"]+):([^:'"]+):([^'"]+)['"]"""
+                )
+                declarations.extend(("maven", f"{g}:{a}:{v}", "gradle")
+                                    for g, a, v in pattern.findall(raw))
+            source_id = "manifest:" + hashlib.sha256(
+                manifest.relative_to(root).as_posix().encode()
+            ).hexdigest()[:20]
+            nodes.append(GraphNode(
+                id=source_id, type="dependency_manifest", label=manifest.name,
+                properties={"path": manifest.relative_to(root).as_posix()},
+                provenance=[Provenance(file_path=manifest.relative_to(root).as_posix(),
+                                       evidence_type="dependency_manifest", confidence=1.0)],
+            ))
+            for ecosystem, declaration, scope in declarations:
+                dep_id = "declared-dependency:" + hashlib.sha256(
+                    f"{ecosystem}|{declaration}".encode()
+                ).hexdigest()[:20]
+                if not any(node.id == dep_id for node in nodes):
+                    nodes.append(GraphNode(
+                        id=dep_id, type="declared_dependency", label=declaration,
+                        properties={"ecosystem": ecosystem, "declaration": declaration,
+                                    "scope": scope, "resolved_version": None},
+                        provenance=[Provenance(file_path=manifest.relative_to(root).as_posix(),
+                                               evidence_type="declared_dependency", confidence=1.0)],
+                    ))
+                relationships.append(GraphRelationship(
+                    id="rel:" + hashlib.sha256(f"{source_id}|{dep_id}|{scope}".encode()).hexdigest()[:24],
+                    source_id=source_id, target_id=dep_id, type="declares_dependency",
+                    properties={"ecosystem": ecosystem, "scope": scope,
+                                "version_evidence": "declared_constraint_only"},
+                    provenance=[Provenance(file_path=manifest.relative_to(root).as_posix(),
+                                           evidence_type="dependency_manifest", confidence=1.0)],
+                ))
+        except (OSError, UnicodeError, ValueError, TypeError, KeyError) as exc:
+            warnings.append(f"Could not parse dependency manifest {manifest.name}: {exc.__class__.__name__}")
+    return nodes, relationships, warnings
 
 
 def scan_repository(root_path: str | Path, *, max_files: int = 5000,
@@ -147,6 +251,10 @@ def scan_repository(root_path: str | Path, *, max_files: int = 5000,
                     properties={"specifier": specifier},
                     provenance=[Provenance(file_path=relative_paths[source_path], line=line,
                                            evidence_type="static_import_pattern", confidence=0.85)]))
+    manifest_nodes, manifest_relationships, manifest_warnings = _manifest_dependencies(root, graph_id)
+    nodes.extend(manifest_nodes)
+    relationships.extend(manifest_relationships)
+    warnings.extend(manifest_warnings)
     seed_payload = {
         "nodes": [n.model_dump(mode="json") for n in sorted(nodes, key=lambda item: item.id)],
         "relationships": [r.model_dump(mode="json") for r in sorted(relationships, key=lambda item: item.id)],
