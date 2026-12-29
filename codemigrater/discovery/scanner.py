@@ -96,7 +96,7 @@ def _java_imports(content: str) -> tuple[list[tuple[str, int]], bool]:
 
 def _javascript_typescript_imports(
     content: str, language_name: str, *, tsx: bool = False
-) -> tuple[list[tuple[str, int]], bool]:
+) -> tuple[list[tuple[str, int, list[dict[str, str]]]], bool]:
     """Extract static and literal dynamic module references from JS/TS AST nodes."""
     if language_name == "typescript":
         grammar = tree_sitter_typescript.language_tsx() if tsx else tree_sitter_typescript.language_typescript()
@@ -104,10 +104,10 @@ def _javascript_typescript_imports(
         grammar = tree_sitter_javascript.language()
     parser = Parser(Language(grammar))
     tree = parser.parse(content.encode("utf-8"))
-    imports: list[tuple[str, int]] = []
+    imports: list[tuple[str, int, list[dict[str, str]]]] = []
     seen: set[tuple[str, int]] = set()
 
-    def add_source(node) -> None:
+    def add_source(node, bindings: list[dict[str, str]] | None = None) -> None:
         if node is None or node.type not in {"string", "string_literal"}:
             return
         raw = node.text.decode("utf-8", errors="replace")
@@ -116,11 +116,39 @@ def _javascript_typescript_imports(
             record = (specifier, node.start_point[0] + 1)
             if specifier and record not in seen:
                 seen.add(record)
-                imports.append(record)
+                imports.append((specifier, record[1], bindings or []))
+
+    def binding_evidence(statement) -> list[dict[str, str]]:
+        evidence: list[dict[str, str]] = []
+        def visit_binding(node) -> None:
+            if node.type in {"import_specifier", "export_specifier"}:
+                name = node.child_by_field_name("name")
+                alias = node.child_by_field_name("alias")
+                if name is not None:
+                    imported = name.text.decode("utf-8", errors="replace")
+                    local = alias.text.decode("utf-8", errors="replace") if alias is not None else imported
+                    evidence.append({"kind": node.type, "imported": imported, "local": local})
+            elif node.type == "namespace_import":
+                identifiers = [child for child in node.named_children if child.type == "identifier"]
+                if identifiers:
+                    local = identifiers[-1].text.decode("utf-8", errors="replace")
+                    evidence.append({"kind": "namespace_import", "imported": "*", "local": local})
+            elif node.type == "import_clause":
+                for child in node.named_children:
+                    if child.type == "identifier":
+                        local = child.text.decode("utf-8", errors="replace")
+                        evidence.append({"kind": "default_import", "imported": "default", "local": local})
+                    else:
+                        visit_binding(child)
+                return
+            for child in node.named_children:
+                visit_binding(child)
+        visit_binding(statement)
+        return evidence
 
     def visit(node) -> None:
         if node.type in {"import_statement", "export_statement"}:
-            add_source(node.child_by_field_name("source"))
+            add_source(node.child_by_field_name("source"), binding_evidence(node))
         elif node.type == "call_expression":
             function = node.child_by_field_name("function")
             if function is not None:
@@ -423,7 +451,7 @@ def scan_repository(root_path: str | Path, *, max_files: int = 5000,
     nodes: list[GraphNode] = []
     relationships: list[GraphRelationship] = []
     file_ids: dict[Path, str] = {}
-    import_records: list[tuple[Path, str, int]] = []
+    import_records: list[tuple[Path, str, int, list[dict[str, str]]]] = []
     warnings: list[str] = []
     for path in files:
         rel = relative_paths[path]
@@ -444,28 +472,28 @@ def scan_repository(root_path: str | Path, *, max_files: int = 5000,
             provenance=[Provenance(file_path=rel, evidence_type="file_inventory", confidence=1.0)]))
         if language == "python":
             try:
-                import_records.extend((path, specifier, line)
+                import_records.extend((path, specifier, line, [])
                                       for specifier, line in _python_imports(content))
             except SyntaxError:
                 warnings.append(f"Python AST parsing failed; regex fallback used: {rel}")
                 for pattern in IMPORT_PATTERNS[language]:
                     for match in pattern.finditer(content):
-                        import_records.append((path, match.group(1), _line_for(content, match.start())))
+                        import_records.append((path, match.group(1), _line_for(content, match.start()), []))
         elif language == "java":
             java_imports, has_errors = _java_imports(content)
-            import_records.extend((path, specifier, line) for specifier, line in java_imports)
+            import_records.extend((path, specifier, line, []) for specifier, line in java_imports)
             if has_errors:
                 warnings.append(f"Java AST parsing reported syntax errors; partial imports retained: {rel}")
         elif language in {"javascript", "typescript"}:
             js_imports, has_errors = _javascript_typescript_imports(content, language, tsx=path.suffix.lower() == ".tsx")
-            import_records.extend((path, specifier, line) for specifier, line in js_imports)
+            import_records.extend((path, specifier, line, bindings) for specifier, line, bindings in js_imports)
             if has_errors:
                 warnings.append(f"{language.title()} AST parsing reported syntax errors; partial imports retained: {rel}")
         else:
             for pattern in IMPORT_PATTERNS[language]:
                 for match in pattern.finditer(content):
                     import_records.append((path, match.group(1), _line_for(content, match.start())))
-    for source_path, specifier, line in import_records:
+    for source_path, specifier, line, bindings in import_records:
         source_id = file_ids.get(source_path)
         if not source_id:
             continue
@@ -501,7 +529,8 @@ def scan_repository(root_path: str | Path, *, max_files: int = 5000,
         relationships.append(GraphRelationship(id="rel:" + rel_id, source_id=source_id,
             target_id=target_id or "external:" + graph_id + ":" + hashlib.sha256(specifier.encode()).hexdigest()[:20],
             type="imports" if target_id else "references_external",
-            properties={"specifier": specifier, "resolved": bool(target_id)},
+            properties={"specifier": specifier, "resolved": bool(target_id),
+                        **({"bindings": bindings} if bindings else {})},
             provenance=[Provenance(file_path=relative_paths[source_path], line=line,
                                    evidence_type=("java_ast_import" if source_path.suffix.lower() == ".java" else "javascript_typescript_ast_import" if source_path.suffix.lower() in {".js", ".jsx", ".ts", ".tsx"} else "static_import_pattern"), confidence=(1.0 if source_path.suffix.lower() in {".java", ".js", ".jsx", ".ts", ".tsx"} else 0.85))]))
         if not target_id:
