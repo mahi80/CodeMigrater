@@ -11,6 +11,7 @@ from codemigrater.discovery.scanner import DiscoveryError, scan_repository
 from codemigrater.architecture.projector import project_architecture
 from codemigrater.calm.exporter import export_calm
 from codemigrater.calm.validation import validate_calm_document
+from codemigrater.security.secrets import scan_secrets
 from codemigrater.governance.policy import evaluate_policies, validate_policy_document
 from codemigrater.models import GraphSnapshot
 
@@ -86,6 +87,18 @@ def calm_export(request: dict) -> dict:
         projection = project_architecture(graph)
         return export_calm(graph, projection)
     except (KeyError, ValueError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+@app.post("/v1/security/scan")
+def security_scan(request: dict) -> dict:
+    try:
+        root = Path(request["root"]).expanduser().resolve(strict=True)
+        if not _allowed(root):
+            raise HTTPException(status_code=403, detail="Repository path is outside configured allowed roots")
+        return scan_secrets(root, max_files=int(request.get("max_files", 10000))).model_dump(mode="json")
+    except HTTPException:
+        raise
+    except (KeyError, OSError, ValueError, TypeError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 @app.post("/v1/calm/validate")
