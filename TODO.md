@@ -38,7 +38,7 @@ This is the implementation backlog for the coding bot. Work through the phases i
 - [ ] Preserve unknown vendor extensions safely and round-trip supported CALM documents without silently dropping data (detached lossless document copy implemented; semantic graph round-trip not implemented).
 - [x] Add explicit CALM-ID to discovered-node mapping for baseline comparison; reject ambiguous many-to-one mappings and keep static imports separate from runtime evidence. (Automatic source-to-CALM matching remains intentionally unsupported.)
 - [x] Implement deterministic baseline-vs-current snapshot drift reports for added/removed/changed nodes and relationships, with before/after values and provenance (interfaces and semantic impact classification remain future work).
-- [ ] Classify drift by severity and evidence; support explicit, auditable baseline selection and machine-readable JSON output. (Deterministic JSON snapshot comparison exists; severity classification and baseline registry/approval workflow remain.)
+- [x] Add deterministic drift severity labels and machine-readable JSON output; CLI can pin the expected baseline snapshot ID. (A centrally managed baseline registry, reviewer approval workflow and drift severity acceptance thresholds remain.)
 - [ ] Add golden CALM fixtures, invalid-document fixtures, round-trip tests and expanded drift regression tests. (Focused importer, semantic, interface-evidence and API regression tests added; full golden release-schema corpus remains.)
 
 **Acceptance criteria**
@@ -116,6 +116,8 @@ This is the implementation backlog for the coding bot. Work through the phases i
 ## Governance implementation update
 
 - CALM baseline comparison reports explicit node mappings, expected `connects` relationships, mapping errors and unmapped/unevaluable states.
+- Drift severity classification supports ordered policy rules, before/after state, matched rule IDs, and expected baseline snapshot ID pinning in the CLI.
+- `POST /v1/architecture/drift` and the CLI expose the same deterministic comparison/classification engine; an example production-boundary policy is in `examples/drift-policy.json`.
 - Runtime connectivity requires relationship provenance with `origin="runtime"`; static imports do not satisfy the expected connection.
 - Optional runtime relationship properties `source_interfaces` and `destination_interfaces` are compared with CALM endpoint interface IDs. Missing evidence, mismatches and matching identifiers are distinct. Matching identifiers do not prove protocol/schema compatibility.
 - Many-to-one CALM-to-discovered mappings are treated as ambiguous and excluded from evaluation.
