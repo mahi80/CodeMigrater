@@ -2,27 +2,56 @@
 
 **Architecture discovery, CALM modelling, knowledge-graph governance and AI-assisted modernization.**
 
-CodeMigrater is an independent platform targeting enterprise architecture discovery and governance workflows. It is designed to:
+CodeMigrater is an independent platform for discovering software architecture from client repositories, preserving source evidence, validating architecture documents, persisting graph snapshots and enforcing deterministic governance policies.
 
-1. Discover source-level components and dependencies from client repositories.
-2. Preserve evidence and provenance for every discovered relationship.
-3. Project source evidence into architecture-level models.
-4. Validate architecture documents against an explicitly supplied CALM schema.
-5. Persist graph snapshots through pluggable graph stores (Neo4j first; Neptune adapter planned).
-6. Evaluate security and process policies as executable CI/CD gates.
-7. Integrate AI agents through AWS Bedrock without allowing agents to bypass deterministic policy gates.
+## Implemented foundation
 
-## Design principles
+- Read-only scanner for Python, Java, TypeScript and JavaScript import relationships.
+- File/line provenance and JSON graph snapshots.
+- CLI and FastAPI endpoints.
+- HTMX dashboard for local repository scans.
+- Deterministic policy engine with non-zero CI exit on blocking findings.
+- PostgreSQL durable snapshot store.
+- Gremlin graph projection adapter.
+- Optional JSON Schema validation against a caller-supplied, pinned CALM schema.
+- Docker Compose for local PostgreSQL and TinkerPop Gremlin Server.
+- GitHub Actions lint, tests and policy gate.
 
-- Source observations, declared architecture and runtime observations remain distinct.
-- CALM is an interoperability format, not the internal graph database schema.
-- Static analysis never claims to prove runtime behaviour.
-- Unknown or unsupported CALM constructs are reported, not silently discarded.
-- Policy gates fail closed only for explicitly configured mandatory rules.
-- Repository scanning is read-only by default and never executes discovered code.
+## Run locally
 
-## Status
+```bash
+python -m venv .venv
+# activate the environment
+pip install -e ".[dev,calm]"
+export CODEMIGRATER_ALLOWED_ROOTS="$PWD"
+uvicorn codemigrater.api:app --reload
+```
 
-Initial project bootstrap. The first milestone is a local, read-only discovery pipeline with JSON graph output, policy evaluation and tests. Neo4j, CALM schema validation and Bedrock are optional integration milestones.
+Open http://127.0.0.1:8000. The API only scans paths under `CODEMIGRATER_ALLOWED_ROOTS`.
 
-See [docs/architecture.md](docs/architecture.md) and [docs/roadmap.md](docs/roadmap.md).
+Start local graph stores with `docker compose up -d`. Configure `CODEMIGRATER_POSTGRES_DSN` and `CODEMIGRATER_GREMLIN_URL` before calling `POST /v1/storage/snapshot`.
+
+## CLI
+
+```bash
+codemigrater scan ./some-repository --out graph.json
+codemigrater evaluate graph.json examples/policy.json
+```
+
+The CI gate is also executable locally:
+
+```bash
+python scripts/ci_gate.py . examples/policy.json
+```
+
+## CALM status
+
+The current release includes a schema-validation adapter, not a claim of complete CALM support. Provide a pinned official CALM JSON Schema and validate against it. CALM import/export mapping, control semantics and architecture drift are planned next.
+
+## Important limitations
+
+Static import extraction is heuristic and does not prove runtime communication. Dynamic imports, full AST analysis, package manifests, API contracts, deployment topology and runtime telemetry are not yet covered. PostgreSQL is the durable snapshot store; Gremlin is a rebuildable traversal projection. The two backends are not a distributed transaction. Amazon Neptune authentication and compatibility require target-environment integration tests.
+
+AI/Bedrock agents and production security integrations are planned. Deterministic policy gates remain authoritative; an LLM cannot override them.
+
+See [docs/architecture.md](docs/architecture.md), [docs/storage.md](docs/storage.md) and [docs/roadmap.md](docs/roadmap.md).
