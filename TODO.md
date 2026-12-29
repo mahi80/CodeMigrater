@@ -52,7 +52,7 @@ This is the implementation backlog for the coding bot. Work through the phases i
 - [ ] Add a real Gremlin Server integration test profile using the pinned TinkerPop version in Docker Compose.
 - [ ] Test vertex and edge creation, parameter binding, idempotent upserts, snapshot replacement and cleanup against a live server.
 - [ ] Test reconnects, timeouts, unavailable server, partial writes and retry behavior.
-- [ ] Implement reconciliation/rebuild from PostgreSQL snapshots into an empty or stale Gremlin graph.
+- [x] Implement reconciliation/rebuild from PostgreSQL snapshots into an empty or stale Gremlin graph (CLI + mocked unit coverage; live Gremlin recovery verification remains pending).
 - [ ] Define graph schema/index assumptions and document supported Gremlin Server/Neptune compatibility separately.
 - [ ] Add CI service health checks and bounded startup/readiness waits; keep live integration tests in a dedicated CI job if they are too heavy for the default job.
 
