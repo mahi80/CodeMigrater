@@ -164,6 +164,8 @@ def _manifest_dependencies(root: Path, graph_id: str) -> tuple[list[GraphNode], 
                 for physical_line in raw.splitlines():
                     # PEP 508 direct URLs may contain #sha256= or #egg= fragments.
                     # In requirements files, an inline comment is separated by whitespace.
+                    if physical_line.lstrip().startswith("#"):
+                        continue
                     uncommented = re.sub(r"\\s+#.*$", "", physical_line).strip()
                     if not uncommented and not pending:
                         continue
