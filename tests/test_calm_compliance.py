@@ -67,3 +67,29 @@ def test_unmapped_nodes_and_invalid_mapping_are_reported():
         "unknown_calm_node", "unknown_discovered_node"
     }
     assert report["expected_connections"][0]["status"] == "not_evaluable_unmapped"
+
+
+def test_runtime_connection_requires_explicit_matching_interface_ids_for_interface_evidence():
+    graph = discovered(runtime=True)
+    graph.relationships[0].properties = {
+        "source_interfaces": ["https"],
+        "destination_interfaces": ["wrong-api"],
+    }
+    report = compare_with_calm_baseline(
+        graph, calm_baseline(),
+        {"gateway": "svc-gateway", "orders": "svc-orders"},
+    )
+    connection = report["expected_connections"][0]
+    assert connection["status"] == "runtime_evidence_found"
+    assert connection["interface_status"] == "declared_interface_ids_mismatch"
+    assert report["summary"]["interface_mismatches"] == 1
+
+
+def test_many_to_one_node_mapping_is_rejected_as_ambiguous():
+    report = compare_with_calm_baseline(
+        discovered(), calm_baseline(),
+        {"gateway": "svc-gateway", "orders": "svc-gateway"},
+    )
+    assert report["summary"]["mapped_nodes"] == 0
+    assert report["mapping_errors"][0]["reason"] == "ambiguous_many_to_one_mapping"
+    assert report["expected_connections"][0]["status"] == "not_evaluable_unmapped"
