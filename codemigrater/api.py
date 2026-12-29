@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from codemigrater.discovery.scanner import DiscoveryError, scan_repository
 from codemigrater.architecture.projector import project_architecture
 from codemigrater.calm.exporter import export_calm
-from codemigrater.calm.validation import validate_calm_document\nfrom codemigrater.calm.semantics import validate_calm_semantics
+from codemigrater.calm.validation import validate_calm_document\nfrom codemigrater.calm.semantics import validate_calm_semantics\nfrom codemigrater.calm.importer import calm_document_to_snapshot
 from codemigrater.security.secrets import scan_secrets
 from codemigrater.governance.policy import evaluate_policies, validate_policy_document
 from codemigrater.models import GraphSnapshot
@@ -129,6 +129,14 @@ def security_scan(request: SecurityScanRequest) -> dict:
     except HTTPException:
         raise
     except (KeyError, OSError, ValueError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+@app.post("/v1/calm/import")
+def calm_import(request: CalmValidateRequest) -> dict:
+    """Import a CALM document into a loss-preserving internal graph snapshot."""
+    try:
+        return calm_document_to_snapshot(request.document).model_dump(mode="json")
+    except (KeyError, ValueError, TypeError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 @app.post("/v1/calm/validate")
