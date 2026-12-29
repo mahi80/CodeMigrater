@@ -492,7 +492,7 @@ def scan_repository(root_path: str | Path, *, max_files: int = 5000,
         else:
             for pattern in IMPORT_PATTERNS[language]:
                 for match in pattern.finditer(content):
-                    import_records.append((path, match.group(1), _line_for(content, match.start())))
+                    import_records.append((path, match.group(1), _line_for(content, match.start()), []))
     for source_path, specifier, line, bindings in import_records:
         source_id = file_ids.get(source_path)
         if not source_id:
