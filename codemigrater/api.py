@@ -85,6 +85,66 @@ def evaluate(request: PolicyRequest) -> dict:
     except (ValueError, TypeError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+@app.post("/v1/pipeline/scan")
+def scan_pipeline(request: dict) -> dict:
+    """Discover source, project architecture, and optionally persist both graph levels."""
+    try:
+        graph = _scan(request["root"], int(request.get("max_files", 5000)))
+        projection = project_architecture(graph)
+        result = {"source_snapshot": graph.model_dump(mode="json"),
+                  "architecture_projection": projection.model_dump(mode="json"),
+                  "stored": []}
+        if request.get("persist", False):
+            backends = request.get("backends", ["postgres", "gremlin"])
+            architecture_snapshot = GraphSnapshot(
+                graph_id=graph.graph_id + ":architecture",
+                snapshot_id=projection.projection_id,
+                source=graph.source,
+                nodes=projection.components + [n for n in graph.nodes if n.type == "source_file"],
+                relationships=projection.relationships,
+                warnings=projection.warnings,
+            )
+            stores = []
+            if "postgres" in backends:
+                dsn = os.getenv("CODEMIGRATER_POSTGRES_DSN")
+                if not dsn:
+                    raise HTTPException(status_code=503, detail="PostgreSQL DSN is not configured")
+                from codemigrater.storage.postgres import PostgresSnapshotStore
+                store = PostgresSnapshotStore(dsn)
+                store.initialize()
+                stores.append(("postgres", store))
+            if "gremlin" in backends:
+                endpoint = os.getenv("CODEMIGRATER_GREMLIN_URL")
+                if not endpoint:
+                    raise HTTPException(status_code=503, detail="Gremlin URL is not configured")
+                from codemigrater.storage.gremlin import GremlinSnapshotStore
+                stores.append(("gremlin", GremlinSnapshotStore(
+                    endpoint, os.getenv("CODEMIGRATER_GREMLIN_TRAVERSAL_SOURCE", "g"))))
+            try:
+                for name, store in stores:
+                    store.write_snapshot(graph)
+                    store.write_snapshot(architecture_snapshot)
+                    result["stored"].append(name)
+            finally:
+                for _, store in stores:
+                    close = getattr(store, "close", None)
+                    if close:
+                        close()
+        result["summary"] = {
+            "source_nodes": len(graph.nodes),
+            "source_relationships": len(graph.relationships),
+            "architecture_components": len(projection.components),
+            "architecture_relationships": len(projection.relationships),
+            "warnings": graph.warnings + projection.warnings,
+        }
+        return result
+    except HTTPException:
+        raise
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except (KeyError, OSError, ValueError, TypeError, DiscoveryError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
 @app.post("/v1/storage/snapshot")
 def store_snapshot(request: dict) -> dict:
     """Persist a validated snapshot to configured PostgreSQL and/or Gremlin backends."""
