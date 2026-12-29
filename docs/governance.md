@@ -35,7 +35,8 @@ Example policy: [`examples/drift-policy.json`](../examples/drift-policy.json).
 - Missing evidence must not be interpreted as proof that a control or connection is absent in production.
 - Static imports do not prove runtime connectivity.
 - A CALM expected connection is only runtime-verified when a directed discovered relationship has provenance origin `runtime`.
-- Interface IDs can be compared when runtime relationship properties explicitly contain `source_interfaces` and `destination_interfaces`. Matching identifiers do not prove protocol, schema, authentication or behavioral compatibility.
+- Interface IDs can be compared when runtime relationship properties explicitly contain `source_interfaces` and `destination_interfaces`.
+- Opaque interface contract payloads can additionally be compared by exact canonical JSON equality when runtime evidence supplies `source_interface_contracts` and `destination_interface_contracts` maps keyed by interface ID. A missing payload is indeterminate; an explicit payload mismatch is a failure in the consolidated report. This is exact payload comparison, not semantic protocol/schema compatibility.
 - Baseline identity is explicit. The drift CLI supports `--expect-baseline-snapshot-id` to fail if the selected baseline file is not the approved snapshot.
 
 
