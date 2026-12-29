@@ -295,3 +295,58 @@ def test_java_ast_reports_syntax_errors_and_retains_valid_imports(tmp_path):
                for rel in graph.relationships)
     assert any("Java AST parsing reported syntax errors; partial imports retained"
                in warning for warning in graph.warnings)
+
+
+def test_javascript_ast_imports_static_reexports_dynamic_and_require(tmp_path):
+    (tmp_path / "helper.js").write_text("export const value = 1;\n", encoding="utf-8")
+    (tmp_path / "main.js").write_text(
+        "// import 'fake-comment';\n"
+        "import value from './helper.js';\n"
+        "export { value as renamed } from './helper.js';\n"
+        "const lazy = import('./lazy.js');\n"
+        "const lib = require('node:fs');\n"
+        "const text = \"import fake-string from 'bad';\";\n",
+        encoding="utf-8",
+    )
+    graph = scan_repository(tmp_path)
+    edges = [rel for rel in graph.relationships
+             if rel.provenance[0].file_path == "main.js"]
+    specifiers = {rel.properties["specifier"] for rel in edges}
+    assert "./helper.js" in specifiers
+    assert "./lazy.js" in specifiers
+    assert "node:fs" in specifiers
+    assert "fake-comment" not in specifiers
+    assert "bad" not in specifiers
+    assert sum(rel.properties["specifier"] == "./helper.js" for rel in edges) == 2
+    assert all(rel.provenance[0].evidence_type == "javascript_typescript_ast_import"
+               for rel in edges)
+
+
+def test_typescript_and_tsx_ast_imports_include_reexports_and_jsx(tmp_path):
+    (tmp_path / "types.ts").write_text("export type Item = { id: string };\n", encoding="utf-8")
+    (tmp_path / "component.tsx").write_text(
+        "import type { Item } from './types';\n"
+        "export { Item } from './types';\n"
+        "export const View = () => <div data-id=\"x\" />;\n",
+        encoding="utf-8",
+    )
+    graph = scan_repository(tmp_path)
+    edges = [rel for rel in graph.relationships
+             if rel.provenance[0].file_path == "component.tsx"]
+    assert [rel.properties["specifier"] for rel in edges] == ["./types", "./types"]
+    assert all(rel.provenance[0].evidence_type == "javascript_typescript_ast_import"
+               for rel in edges)
+    assert not any("Typescript AST parsing reported syntax errors" in warning
+                   for warning in graph.warnings)
+
+
+def test_typescript_ast_reports_malformed_source_but_keeps_import(tmp_path):
+    (tmp_path / "broken.ts").write_text(
+        "import { value } from './module';\nconst broken: = ;\n",
+        encoding="utf-8",
+    )
+    graph = scan_repository(tmp_path)
+    assert any(rel.properties.get("specifier") == "./module"
+               for rel in graph.relationships)
+    assert any("Typescript AST parsing reported syntax errors; partial imports retained"
+               in warning for warning in graph.warnings)
