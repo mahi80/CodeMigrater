@@ -26,8 +26,8 @@ This section is the delivery sequence for the existing backlog. Work top-to-bott
 
 ### Milestone 1 — Complete source and dependency intelligence
 - [x] Add Java AST-backed import discovery using pinned tree-sitter grammar; retain valid imports and emit an explicit warning when malformed syntax prevents complete parsing.
-- [ ] Add JavaScript and TypeScript AST-backed discovery for static imports, re-exports, literal dynamic imports and require calls, including TSX. Import aliases are not yet preserved as separate symbol-level evidence; retain this as follow-up work.
-- [ ] Improve symbol-level import evidence and explicit unresolved/ambiguous resolution states.
+- [x] Add JavaScript and TypeScript AST-backed discovery for static imports, re-exports, literal dynamic imports and require calls, including TSX; latest branch-head push and pull-request CI both passed on `f2238ae`.
+- [ ] Preserve JavaScript/TypeScript import and export aliases as separate symbol-level evidence, and improve explicit unresolved/ambiguous resolution states.
 - [ ] Add pnpm and Yarn lockfile support with fixtures for supported format versions.
 - [ ] Add Gradle version-catalog, multi-project and workspace dependency support.
 - [ ] Improve monorepo/workspace package identity and direct/transitive/dev/optional dependency classification.
