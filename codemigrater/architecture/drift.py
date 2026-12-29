@@ -93,6 +93,7 @@ def compare_snapshots(baseline: GraphSnapshot, current: GraphSnapshot) -> dict[s
         if changes:
             rel_changed.append({
                 "id": key, "changes": changes,
+                "before_state": old_state, "after_state": new_state,
                 "baseline_evidence": [p.model_dump(mode="json") for p in before_rels[key].provenance],
                 "current_evidence": [p.model_dump(mode="json") for p in after_rels[key].provenance],
             })
@@ -146,7 +147,7 @@ def classify_drift(report: dict[str, Any], policy: dict[str, Any] | None = None)
         for change_kind in ("added", "removed", "changed"):
             for item in report.get(entity_kind, {}).get(change_kind, []):
                 state = item.get("state", {})
-                entity_type = state.get("type")
+                entity_type = state.get("type") or state.get("type")
                 if change_kind == "changed":
                     entity_type = item.get("after_state", {}).get("type") or item.get("current_type") or entity_type
                 severity = "info"
