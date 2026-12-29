@@ -51,12 +51,12 @@ This is the implementation backlog for the coding bot. Work through the phases i
 
 ## Phase 3 — Gremlin runtime integration and graph reconciliation
 
-- [ ] Add a real Gremlin Server integration test profile using the pinned TinkerPop version in Docker Compose.
-- [ ] Test vertex and edge creation, parameter binding, idempotent upserts, snapshot replacement and cleanup against a live server.
+- [x] Add a real Gremlin Server integration test profile using the pinned TinkerPop 3.7.3 service in GitHub Actions (first CI execution is pending).
+- [x] Add live tests for vertex/edge creation, parameter binding, snapshot replacement, stale-record removal and cleanup; live CI pass is pending.
 - [ ] Test reconnects, timeouts, unavailable server, partial writes and retry behavior.
 - [x] Implement reconciliation/rebuild from PostgreSQL snapshots into an empty or stale Gremlin graph (CLI + mocked unit coverage; live Gremlin recovery verification remains pending).
 - [ ] Define graph schema/index assumptions and document supported Gremlin Server/Neptune compatibility separately.
-- [ ] Add CI service health checks and bounded startup/readiness waits; keep live integration tests in a dedicated CI job if they are too heavy for the default job.
+- [x] Add CI service health checks and bounded startup/readiness waits for the live Gremlin integration step.
 
 **Acceptance criteria**
 
@@ -125,7 +125,7 @@ This is the implementation backlog for the coding bot. Work through the phases i
 - Many-to-one CALM-to-discovered mappings are treated as ambiguous and excluded from evaluation.
 - Deterministic policy rules now support `require_node_type` and `forbid_relationship_type` in addition to existing dependency, test-file and source-count rules.
 - Focused tests cover interface evidence, ambiguous mappings, architecture policy gates, schema-bundle failure modes and consolidated governance outcomes.
-- Latest hardening commit `2bf5047` passed both push and pull-request CI workflows: lint, unit/API tests, repository discovery/policy gate and security-as-code gate. Live Gremlin execution remains unverified without a configured endpoint.
+- Commits through `40c76b3` passed both push and pull-request CI workflows, including lint, unit/API tests, repository discovery/policy gate and security-as-code gate. Commit `c33b5b1` adds a live TinkerPop 3.7.3 service and integration step to CI; its first execution is pending.
 
 ## Bot progress log
 
