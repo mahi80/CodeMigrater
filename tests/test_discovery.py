@@ -33,3 +33,35 @@ def test_snapshot_id_changes_when_source_content_changes(tmp_path):
     source.write_text("value = 2\\n", encoding="utf-8")
     second = scan_repository(tmp_path)
     assert first.snapshot_id != second.snapshot_id
+
+def test_python_ast_imports_ignore_comments_and_string_literals(tmp_path):
+    (tmp_path / "main.py").write_text(
+        "# import fake_dependency\n"
+        "example = 'import also_fake'\n"
+        "import json as js, pathlib\n"
+        "from .service import run as execute\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "service.py").write_text("def run(): pass\n", encoding="utf-8")
+    graph = scan_repository(tmp_path)
+    specifiers = {
+        relationship.properties["specifier"]
+        for relationship in graph.relationships
+    }
+    assert "json" in specifiers
+    assert "pathlib" in specifiers
+    assert ".service" in specifiers
+    assert "fake_dependency" not in specifiers
+    assert "also_fake" not in specifiers
+
+
+def test_python_ast_syntax_error_uses_explicit_regex_fallback(tmp_path):
+    (tmp_path / "broken.py").write_text(
+        "def broken(:\nimport json\n", encoding="utf-8"
+    )
+    graph = scan_repository(tmp_path)
+    assert any("Python AST parsing failed; regex fallback used" in warning
+               for warning in graph.warnings)
+    assert any(relationship.properties.get("specifier") == "json"
+               for relationship in graph.relationships)
+
