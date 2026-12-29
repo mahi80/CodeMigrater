@@ -30,6 +30,7 @@ def compare_with_calm_baseline(
     discovered_nodes = {node.id: node for node in discovered.nodes}
     mapping_errors: list[dict[str, str]] = []
     mapped: dict[str, str] = {}
+    reverse_mappings: dict[str, list[str]] = {}
     for calm_id, discovered_id in sorted(node_mapping.items()):
         if calm_id not in calm_nodes:
             mapping_errors.append({"calm_id": calm_id, "reason": "unknown_calm_node"})
@@ -37,6 +38,12 @@ def compare_with_calm_baseline(
             mapping_errors.append({"calm_id": calm_id, "reason": "unknown_discovered_node"})
         else:
             mapped[calm_id] = discovered_id
+            reverse_mappings.setdefault(discovered_id, []).append(calm_id)
+    for discovered_id, calm_ids in sorted(reverse_mappings.items()):
+        if len(calm_ids) > 1:
+            mapping_errors.append({"calm_id": ",".join(calm_ids), "reason": "ambiguous_many_to_one_mapping"})
+            for calm_id in calm_ids:
+                mapped.pop(calm_id, None)
 
     node_results = []
     for calm_id in sorted(calm_nodes):
@@ -59,20 +66,36 @@ def compare_with_calm_baseline(
         destination_calm = details["destination"]["node"]
         source_discovered = mapped.get(source_calm)
         destination_discovered = mapped.get(destination_calm)
-        runtime_match = False
+        runtime_matches = []
         if source_discovered and destination_discovered:
-            runtime_match = any(
-                rel.source_id == source_discovered
+            runtime_matches = [
+                rel for rel in discovered.relationships
+                if rel.source_id == source_discovered
                 and rel.target_id == destination_discovered
                 and any(p.origin == "runtime" for p in rel.provenance)
-                for rel in discovered.relationships
-            )
+            ]
+        required_source = set(details["source"].get("interfaces", []))
+        required_destination = set(details["destination"].get("interfaces", []))
+        interface_status = "not_evaluable_unmapped"
+        matched_evidence_id = None
         if not source_discovered or not destination_discovered:
             status = "not_evaluable_unmapped"
-        elif runtime_match:
-            status = "runtime_evidence_found"
-        else:
+        elif not runtime_matches:
             status = "not_verified"
+            interface_status = "not_verified_without_runtime_connection"
+        else:
+            status = "runtime_evidence_found"
+            interface_status = "interface_evidence_missing"
+            for candidate in runtime_matches:
+                source_interfaces = candidate.properties.get("source_interfaces")
+                destination_interfaces = candidate.properties.get("destination_interfaces")
+                if source_interfaces is None or destination_interfaces is None:
+                    continue
+                matched_evidence_id = candidate.id
+                if required_source.issubset(set(source_interfaces)) and required_destination.issubset(set(destination_interfaces)):
+                    interface_status = "declared_interface_ids_match"
+                    break
+                interface_status = "declared_interface_ids_mismatch"
         expected_connections.append({
             "calm_relationship_id": relation_node.properties["calm_unique_id"],
             "source_calm_id": source_calm,
@@ -80,6 +103,8 @@ def compare_with_calm_baseline(
             "source_discovered_id": source_discovered,
             "destination_discovered_id": destination_discovered,
             "status": status,
+            "interface_status": interface_status,
+            "matched_runtime_relationship_id": matched_evidence_id,
             "required_interfaces": {
                 "source": details["source"].get("interfaces", []),
                 "destination": details["destination"].get("interfaces", []),
@@ -94,6 +119,9 @@ def compare_with_calm_baseline(
         "runtime_verified_connections": sum(item["status"] == "runtime_evidence_found" for item in expected_connections),
         "unverified_connections": sum(item["status"] == "not_verified" for item in expected_connections),
         "unevaluable_connections": sum(item["status"] == "not_evaluable_unmapped" for item in expected_connections),
+        "interface_verified_connections": sum(item["interface_status"] == "declared_interface_ids_match" for item in expected_connections),
+        "interface_mismatches": sum(item["interface_status"] == "declared_interface_ids_mismatch" for item in expected_connections),
+        "interface_evidence_missing": sum(item["interface_status"] == "interface_evidence_missing" for item in expected_connections),
     }
     return {
         "report_version": "1.0.0",
@@ -109,7 +137,7 @@ def compare_with_calm_baseline(
             "Node identity matching requires an explicit caller-supplied mapping; labels are not used as identity.",
             "Static imports and inferred dependencies do not prove runtime connectivity.",
             "Only relationships with provenance origin 'runtime' can satisfy a CALM connects expectation.",
-            "Interface identifiers are reported for review; runtime interface compatibility is not inferred.",
+            "Interface IDs are compared only when runtime relationship properties explicitly carry source_interfaces and destination_interfaces; matching IDs do not prove protocol or schema compatibility.",
             "This report is evidence comparison, not full CALM compliance certification.",
         ],
     }
