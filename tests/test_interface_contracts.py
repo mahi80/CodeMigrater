@@ -2,7 +2,7 @@ from codemigrater.architecture.compliance import compare_with_calm_baseline
 from codemigrater.models import GraphNode, GraphRelationship, GraphSnapshot, Provenance
 
 
-def make_graph(contract):
+def make_graph(schema_version="v1"):
     discovered = GraphSnapshot(
         graph_id="repo:contracts", snapshot_id="scan", source="fixture://runtime",
         nodes=[
@@ -15,8 +15,8 @@ def make_graph(contract):
             properties={
                 "source_interfaces": ["client-api"],
                 "destination_interfaces": ["server-api"],
-                "source_interface_contracts": {"client-api": contract},
-                "destination_interface_contracts": {"server-api": contract},
+                "source_interface_contracts": {"client-api": {"unique-id": "client-api", "protocol": "https", "schema": schema_version}},
+                "destination_interface_contracts": {"server-api": {"unique-id": "server-api", "protocol": "https", "schema": schema_version}},
             },
             provenance=[Provenance(origin="runtime", evidence_type="runtime_observation")],
         )],
@@ -41,8 +41,7 @@ def make_graph(contract):
 
 
 def test_interface_contract_exact_payload_match_is_reported():
-    contract = {"unique-id": "interface", "protocol": "https", "schema": "v1"}
-    discovered, baseline = make_graph(contract)
+    discovered, baseline = make_graph("v1")
     result = compare_with_calm_baseline(discovered, baseline, {"c": "client", "s": "server"})
     connection = result["expected_connections"][0]
     assert connection["source_contract_status"] == "contract_match"
@@ -50,8 +49,7 @@ def test_interface_contract_exact_payload_match_is_reported():
 
 
 def test_interface_contract_mismatch_is_explicit():
-    contract = {"unique-id": "interface", "protocol": "https", "schema": "v2"}
-    discovered, baseline = make_graph(contract)
+    discovered, baseline = make_graph("v2")
     result = compare_with_calm_baseline(discovered, baseline, {"c": "client", "s": "server"})
     connection = result["expected_connections"][0]
     assert connection["source_contract_status"] == "contract_mismatch"
@@ -60,7 +58,7 @@ def test_interface_contract_mismatch_is_explicit():
 
 
 def test_interface_contract_missing_runtime_payload_is_not_a_match():
-    discovered, baseline = make_graph({"unique-id": "interface", "protocol": "https", "schema": "v1"})
+    discovered, baseline = make_graph("v1")
     discovered.relationships[0].properties.pop("source_interface_contracts")
     result = compare_with_calm_baseline(discovered, baseline, {"c": "client", "s": "server"})
     connection = result["expected_connections"][0]
