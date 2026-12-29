@@ -14,3 +14,14 @@ def test_secret_scan_detects_but_redacts_aws_key(tmp_path):
 def test_secret_scan_ignores_nonmatching_values(tmp_path):
     (tmp_path / "settings.py").write_text('AWS_REGION = "ap-south-1"\\n', encoding="utf-8")
     assert scan_secrets(tmp_path).findings == []
+
+
+def test_secret_scan_includes_env_templates_and_private_key_files(tmp_path):
+    (tmp_path / ".env.example").write_text(
+        'AWS_ACCESS_KEY_ID="AKIA" + "1234567890ABCDEF"\\n', encoding="utf-8")
+    marker = "-----BEGIN " + "PRIVATE KEY-----"
+    (tmp_path / "server.pem").write_text(marker + "\\n", encoding="utf-8")
+    result = scan_secrets(tmp_path)
+    assert {finding.rule_id for finding in result.findings} == {
+        "SEC-SECRET-AWS", "SEC-PRIVATE-KEY"
+    }
