@@ -1,0 +1,15 @@
+{
+  "rules": [
+    {
+      "id": "BANK-SEC-001",
+      "kind": "forbid_external_dependency",
+      "severity": "error",
+      "prefixes": ["unapproved_payment_sdk"]
+    },
+    {
+      "id": "BANK-PROC-001",
+      "kind": "require_tests",
+      "severity": "error"
+    }
+  ]
+}
