@@ -42,10 +42,14 @@ jobs:
         run: pytest
       - name: Repository discovery and policy gate
         run: python scripts/ci_gate.py . examples/policy.json --out codemigrater-ci-graph.json
+      - name: Security-as-code gate
+        run: python scripts/security_gate.py . --out codemigrater-security-report.json
       - name: Upload graph snapshot
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: codemigrater-discovery-snapshot
-          path: codemigrater-ci-graph.json
+          path: |
+            codemigrater-ci-graph.json
+            codemigrater-security-report.json
           if-no-files-found: ignore
