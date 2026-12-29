@@ -118,6 +118,17 @@ Open http://127.0.0.1:8000. For persisted pipeline mode, start services with `do
 
 ## CLI and quality gates
 
+Rebuild the current Gremlin projection from the latest durable PostgreSQL snapshots:
+
+```bash
+codemigrater reconcile-gremlin --dry-run
+codemigrater reconcile-gremlin
+codemigrater reconcile-gremlin --graph-id "repo:payments"
+```
+
+See [docs/storage.md](docs/storage.md) for reconciliation behavior and recovery limits.
+
+
 ```bash
 codemigrater scan ./examples/banking --out graph.json
 codemigrater evaluate graph.json examples/policy.json
