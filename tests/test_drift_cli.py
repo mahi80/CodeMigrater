@@ -33,7 +33,9 @@ def test_drift_cli_pins_baseline_and_writes_policy_report(tmp_path, monkeypatch)
         "--expect-baseline-snapshot-id", "approved-1",
     ])
 
-    main()
+    with pytest.raises(SystemExit) as exit_info:
+        main()
+    assert exit_info.value.code == 0
 
     report = json.loads(output.read_text(encoding="utf-8"))
     assert report["baseline_snapshot_id"] == "approved-1"
