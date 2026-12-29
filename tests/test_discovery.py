@@ -117,3 +117,19 @@ def test_maven_dependency_manifest_is_read_without_build_execution(tmp_path):
     assert dependency.label == "org.example:sample:1.2.3"
     assert dependency.properties["scope"] == "test"
 
+def test_requirements_variants_and_gradle_declarations_are_discovered(tmp_path):
+    (tmp_path / "requirements-dev.txt").write_text(
+        "pytest>=8\nruff>=0.5\n", encoding="utf-8"
+    )
+    (tmp_path / "build.gradle").write_text(
+        "dependencies { implementation 'org.example:core:1.2.3' "
+        "testImplementation 'org.example:testkit:2.0.0' }",
+        encoding="utf-8",
+    )
+    graph = scan_repository(tmp_path)
+    labels = {node.label for node in graph.nodes if node.type == "declared_dependency"}
+    assert "pytest>=8" in labels
+    assert "ruff>=0.5" in labels
+    assert "org.example:core:1.2.3" in labels
+    assert "org.example:testkit:2.0.0" not in labels
+
