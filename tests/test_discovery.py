@@ -65,3 +65,10 @@ def test_python_ast_syntax_error_uses_explicit_regex_fallback(tmp_path):
     assert any(relationship.properties.get("specifier") == "json"
                for relationship in graph.relationships)
 
+def test_python_relative_from_import_without_module_resolves_alias(tmp_path):
+    (tmp_path / "main.py").write_text("from . import service\n", encoding="utf-8")
+    (tmp_path / "service.py").write_text("VALUE = 1\n", encoding="utf-8")
+    graph = scan_repository(tmp_path)
+    edge = next(r for r in graph.relationships if r.type == "imports")
+    assert edge.properties["specifier"] == ".service"
+
