@@ -70,7 +70,7 @@ def _manifest_dependencies(root: Path, graph_id: str) -> tuple[list[GraphNode], 
     relationships: list[GraphRelationship] = []
     warnings: list[str] = []
     manifests = [root / name for name in (
-        "pyproject.toml", "package.json", "pom.xml", "build.gradle", "build.gradle.kts"
+        "pyproject.toml", "uv.lock", "poetry.lock", "package.json", "pom.xml", "build.gradle", "build.gradle.kts"
     )]
     manifests.extend(sorted(root.glob("requirements*.txt")))
     for manifest in manifests:
@@ -95,6 +95,58 @@ def _manifest_dependencies(root: Path, graph_id: str) -> tuple[list[GraphNode], 
                             if isinstance(values, list):
                                 declarations.extend(("python", item, f"optional:{group}")
                                                     for item in values if isinstance(item, str))
+            elif manifest.name in {"uv.lock", "poetry.lock"}:
+                data = tomllib.loads(raw)
+                packages = data.get("package", [])
+                if not isinstance(packages, list):
+                    raise ValueError("lockfile package section must be an array")
+                locked: dict[str, list[tuple[str, str, str]]] = {}
+                for package in packages:
+                    if not isinstance(package, dict):
+                        raise ValueError("lockfile package entry must be a table")
+                    name, version = package.get("name"), package.get("version")
+                    if not isinstance(name, str) or not isinstance(version, str):
+                        continue
+                    normalized = name.lower().replace("_", "-")
+                    package_id = "locked-dependency:" + hashlib.sha256(
+                        f"{normalized}=={version}".encode()
+                    ).hexdigest()[:20]
+                    locked.setdefault(normalized, []).append((name, version, package_id))
+                    nodes.append(GraphNode(
+                        id=package_id, type="locked_dependency", label=f"{name}=={version}",
+                        properties={"ecosystem": "python", "name": name, "version": version,
+                                    "lockfile": manifest.name},
+                        provenance=[Provenance(file_path=manifest.relative_to(root).as_posix(),
+                                               evidence_type="lockfile_package", confidence=1.0)],
+                    ))
+                for package in packages:
+                    if not isinstance(package, dict):
+                        continue
+                    parent_name, parent_version = package.get("name"), package.get("version")
+                    if not isinstance(parent_name, str) or not isinstance(parent_version, str):
+                        continue
+                    parent_matches = locked.get(parent_name.lower().replace("_", "-"), [])
+                    parent = next((item for item in parent_matches if item[1] == parent_version), None)
+                    if parent is None:
+                        continue
+                    dependencies = package.get("dependencies", []) if manifest.name == "uv.lock" else []
+                    if not isinstance(dependencies, list):
+                        continue
+                    for item in dependencies:
+                        if not isinstance(item, dict) or not isinstance(item.get("name"), str):
+                            continue
+                        matches = locked.get(item["name"].lower().replace("_", "-"), [])
+                        if len(matches) != 1:
+                            continue
+                        child = matches[0]
+                        relationships.append(GraphRelationship(
+                            id="rel:" + hashlib.sha256(f"{parent[2]}|{child[2]}".encode()).hexdigest()[:24],
+                            source_id=parent[2], target_id=child[2], type="lockfile_depends_on",
+                            properties={"evidence": manifest.name,
+                                        "specifier": item.get("specifier")},
+                            provenance=[Provenance(file_path=manifest.relative_to(root).as_posix(),
+                                                   evidence_type="lockfile_dependency", confidence=1.0)],
+                        ))
             elif manifest.name.startswith("requirements") and manifest.suffix == ".txt":
                 for line in raw.splitlines():
                     value = line.split("#", 1)[0].strip()
