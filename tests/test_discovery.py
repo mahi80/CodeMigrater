@@ -24,3 +24,12 @@ def test_external_import_is_not_claimed_as_local(tmp_path):
     (tmp_path / "main.py").write_text("import requests\n", encoding="utf-8")
     graph = scan_repository(tmp_path)
     assert any(r.type == "references_external" for r in graph.relationships)
+
+
+def test_snapshot_id_changes_when_source_content_changes(tmp_path):
+    source = tmp_path / "main.py"
+    source.write_text("value = 1\\n", encoding="utf-8")
+    first = scan_repository(tmp_path)
+    source.write_text("value = 2\\n", encoding="utf-8")
+    second = scan_repository(tmp_path)
+    assert first.snapshot_id != second.snapshot_id
