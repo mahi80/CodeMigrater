@@ -25,7 +25,7 @@ This section is the delivery sequence for the existing backlog. Work top-to-bott
 **Exit criteria:** latest branch head has green push and PR workflows; no known regression in existing discovery, API, CALM, governance or live Gremlin tests.
 
 ### Milestone 1 — Complete source and dependency intelligence
-- [ ] Add Java AST-backed import discovery, with parser version pinned and a safe fallback/warning policy.
+- [x] Add Java AST-backed import discovery using pinned tree-sitter grammar; retain valid imports and emit an explicit warning when malformed syntax prevents complete parsing.
 - [ ] Add JavaScript and TypeScript AST-backed discovery, including JSX/TSX, re-exports, aliases and dynamic imports.
 - [ ] Improve symbol-level import evidence and explicit unresolved/ambiguous resolution states.
 - [ ] Add pnpm and Yarn lockfile support with fixtures for supported format versions.
