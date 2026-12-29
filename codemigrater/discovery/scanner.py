@@ -95,11 +95,11 @@ def _java_imports(content: str) -> tuple[list[tuple[str, int]], bool]:
 
 
 def _javascript_typescript_imports(
-    content: str, language_name: str
+    content: str, language_name: str, *, tsx: bool = False
 ) -> tuple[list[tuple[str, int]], bool]:
     """Extract static and literal dynamic module references from JS/TS AST nodes."""
     if language_name == "typescript":
-        grammar = tree_sitter_typescript.language_typescript()
+        grammar = tree_sitter_typescript.language_tsx() if tsx else tree_sitter_typescript.language_typescript()
     else:
         grammar = tree_sitter_javascript.language()
     parser = Parser(Language(grammar))
@@ -457,7 +457,7 @@ def scan_repository(root_path: str | Path, *, max_files: int = 5000,
             if has_errors:
                 warnings.append(f"Java AST parsing reported syntax errors; partial imports retained: {rel}")
         elif language in {"javascript", "typescript"}:
-            js_imports, has_errors = _javascript_typescript_imports(content, language)
+            js_imports, has_errors = _javascript_typescript_imports(content, language, tsx=path.suffix.lower() == ".tsx")
             import_records.extend((path, specifier, line) for specifier, line in js_imports)
             if has_errors:
                 warnings.append(f"{language.title()} AST parsing reported syntax errors; partial imports retained: {rel}")
