@@ -69,3 +69,32 @@ def test_security_scan_rejects_non_directory(tmp_path, monkeypatch):
     monkeypatch.setenv("CODEMIGRATER_ALLOWED_ROOTS", str(tmp_path))
     response = TestClient(app).post("/v1/security/scan", json={"root": str(file_path)})
     assert response.status_code == 400
+
+
+def test_calm_validate_returns_schema_and_semantic_diagnostics(tmp_path, monkeypatch):
+    import json
+    schema_path = tmp_path / "schema.json"
+    schema_path.write_text(json.dumps({
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+    }), encoding="utf-8")
+    monkeypatch.setenv("CODEMIGRATER_ALLOWED_ROOTS", str(tmp_path))
+    document = {
+        "nodes": [{"unique-id": "one"}, {"unique-id": "one"}],
+        "relationships": [{
+            "unique-id": "composition",
+            "relationship-type": {
+                "composed-of": {"container": "one", "nodes": ["missing"]}
+            },
+        }],
+    }
+    response = TestClient(app).post(
+        "/v1/calm/validate",
+        json={"document": document, "schema_path": str(schema_path)},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["valid"] is False
+    assert body["schema_errors"] == []
+    assert any("duplicate identifier" in item for item in body["semantic_errors"])
+    assert any("unknown node 'missing'" in item for item in body["semantic_errors"])
