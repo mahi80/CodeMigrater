@@ -123,7 +123,7 @@ def _javascript_typescript_imports(
             add_source(node.child_by_field_name("source"))
         elif node.type == "call_expression":
             function = node.child_by_field_name("function")
-            if function is not None and function.type == "identifier":
+            if function is not None:
                 name = function.text.decode("utf-8", errors="replace")
                 if name in {"import", "require"}:
                     arguments = node.child_by_field_name("arguments")
