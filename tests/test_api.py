@@ -194,3 +194,29 @@ def test_architecture_drift_api_rejects_unapproved_baseline_snapshot_id():
     })
     assert response.status_code == 400
     assert "does not match" in response.json()["detail"]
+
+
+def test_architecture_drift_api_includes_registered_baseline_approval():
+    from codemigrater.models import GraphSnapshot
+    baseline = GraphSnapshot(
+        graph_id="repo:registered", snapshot_id="approved-1",
+        source="fixture://baseline", nodes=[],
+    )
+    current = GraphSnapshot(
+        graph_id="repo:registered", snapshot_id="current-2",
+        source="fixture://current", nodes=[],
+    )
+    response = TestClient(app).post("/v1/architecture/drift", json={
+        "baseline": baseline.model_dump(mode="json"),
+        "current": current.model_dump(mode="json"),
+        "baseline_registry": {
+            "registry_version": "1",
+            "baselines": [{
+                "graph_id": "repo:registered", "snapshot_id": "approved-1",
+                "approved_by": "review-board",
+                "approved_at": "2026-12-20T10:00:00Z",
+            }],
+        },
+    })
+    assert response.status_code == 200
+    assert response.json()["baseline_approval"]["approved_by"] == "review-board"
