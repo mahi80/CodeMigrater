@@ -6,7 +6,7 @@ CodeMigrater is an independent architecture-discovery workbench. It scans suppor
 
 ## What works today
 
-- Bounded, read-only import discovery for Python, Java, TypeScript and JavaScript, with Python AST extraction for valid syntax, explicit regex fallback on Python syntax errors, file hashes, snapshot identity and line-level provenance. Also reads common Python, npm, Maven and Gradle dependency declarations without executing build tooling; declared constraints are not treated as resolved versions.
+- Bounded, read-only import discovery for Python, Java, TypeScript and JavaScript, with Python AST extraction for valid syntax, explicit regex fallback on Python syntax errors, file hashes, snapshot identity and line-level provenance. Also reads common Python, npm, Maven and Gradle dependency declarations without executing build tooling, plus package/version evidence from `uv.lock` and `poetry.lock`. Python lockfile dependency edges are emitted only when the referenced package name resolves unambiguously; Poetry lockfile package dependency edges are not yet inferred. Declared constraints are not treated as resolved versions.
 - Directory-based architecture projection with evidence links. Directory grouping is a heuristic, not proof of deployed services.
 - Conservative CALM 1.3 system/service export. Static imports are not misrepresented as runtime connections.
 - Offline CALM validation against a user-supplied, locally pinned schema bundle; remote schema retrieval is disabled.
@@ -173,7 +173,7 @@ Provide a complete, pinned official CALM 1.3 schema bundle, including referenced
 
 ## Roadmap
 
-1. AST-backed language parsers and package/dependency manifest ingestion.
+1. AST-backed language parsers and expanded package/dependency manifest and lockfile ingestion.
 2. Complete CALM 1.3 release-schema verification, bidirectional round-trip and deeper interface/contract validation.
 3. Live Gremlin integration suite and graph rebuild/reconciliation tooling.
 4. API-contract, deployment and runtime-observation evidence.
