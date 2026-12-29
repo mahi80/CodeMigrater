@@ -15,6 +15,7 @@ from codemigrater.calm.validation import validate_calm_document
 from codemigrater.calm.semantics import validate_calm_semantics
 from codemigrater.calm.importer import calm_document_to_snapshot
 from codemigrater.architecture.compliance import compare_with_calm_baseline
+from codemigrater.architecture.drift import compare_snapshots, classify_drift
 from codemigrater.security.secrets import scan_secrets
 from codemigrater.governance.policy import evaluate_policies, validate_policy_document
 from codemigrater.models import GraphSnapshot
@@ -43,6 +44,11 @@ class SecurityScanRequest(StrictRequest):
     root: str = Field(min_length=1, max_length=4096)
     max_files: int = Field(default=10000, ge=1, le=10000)
     max_file_bytes: int = Field(default=1000000, ge=1, le=5000000)
+
+class DriftCompareRequest(StrictRequest):
+    baseline: dict
+    current: dict
+    policy: dict | None = None
 
 class CalmCompareRequest(StrictRequest):
     graph: dict
@@ -144,6 +150,19 @@ def calm_import(request: CalmValidateRequest) -> dict:
     """Import a CALM document into a loss-preserving internal graph snapshot."""
     try:
         return calm_document_to_snapshot(request.document).model_dump(mode="json")
+    except (KeyError, ValueError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+@app.post("/v1/architecture/drift")
+def architecture_drift(request: DriftCompareRequest) -> dict:
+    """Compare explicit baseline/current snapshots and optionally apply drift policy labels."""
+    try:
+        baseline = GraphSnapshot.model_validate(request.baseline)
+        current = GraphSnapshot.model_validate(request.current)
+        report = compare_snapshots(baseline, current)
+        if request.policy is not None:
+            report = classify_drift(report, request.policy)
+        return report
     except (KeyError, ValueError, TypeError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
