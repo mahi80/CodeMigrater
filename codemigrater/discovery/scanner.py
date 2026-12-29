@@ -69,14 +69,10 @@ def _manifest_dependencies(root: Path, graph_id: str) -> tuple[list[GraphNode], 
     nodes: list[GraphNode] = []
     relationships: list[GraphRelationship] = []
     warnings: list[str] = []
-    manifests = [
-        root / "pyproject.toml",
-        root / "requirements.txt",
-        root / "package.json",
-        root / "pom.xml",
-        root / "build.gradle",
-        root / "build.gradle.kts",
-    ]
+    manifests = [root / name for name in (
+        "pyproject.toml", "package.json", "pom.xml", "build.gradle", "build.gradle.kts"
+    )]
+    manifests.extend(sorted(root.glob("requirements*.txt")))
     for manifest in manifests:
         if not manifest.is_file() or manifest.is_symlink():
             continue
@@ -99,7 +95,7 @@ def _manifest_dependencies(root: Path, graph_id: str) -> tuple[list[GraphNode], 
                             if isinstance(values, list):
                                 declarations.extend(("python", item, f"optional:{group}")
                                                     for item in values if isinstance(item, str))
-            elif manifest.name == "requirements.txt":
+            elif manifest.name.startswith("requirements") and manifest.suffix == ".txt":
                 for line in raw.splitlines():
                     value = line.split("#", 1)[0].strip()
                     if value and not value.startswith(("-", "http:", "https:")):
