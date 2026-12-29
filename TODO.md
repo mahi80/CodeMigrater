@@ -32,8 +32,8 @@ This is the implementation backlog for the coding bot. Work through the phases i
 
 ## Phase 2 — CALM import, semantics and architecture drift
 
-- [ ] Support importing CALM 1.3 documents into the internal graph model using a complete, pinned official schema bundle (lossless JSON ingestion primitive added; graph mapping not implemented).
-- [ ] Validate schema version, node/relation types, identifiers, references and required fields; produce actionable path-level diagnostics.
+- [ ] Complete CALM 1.3 import using a complete, pinned official schema bundle (semantic checks and loss-preserving graph projection added; release-specific conformance and broader mapping verification remain).
+- [ ] Validate schema version, node/relation types, identifiers, references and required fields; produce actionable path-level diagnostics (duplicate IDs and common relationship/interface references are checked; full release schema verification remains).
 - [ ] Expand semantic checks beyond JSON Schema (duplicate IDs and dangling `composed-of` references are implemented; invalid composition semantics, all relationship variants and policy constraints remain).
 - [ ] Preserve unknown vendor extensions safely and round-trip supported CALM documents without silently dropping data (detached lossless document copy implemented; semantic graph round-trip not implemented).
 - [ ] Map discovered source evidence to CALM nodes/relationships only where evidence justifies the mapping; do not infer runtime connectivity from static imports.
