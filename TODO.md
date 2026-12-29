@@ -37,9 +37,9 @@ This is the implementation backlog for the coding bot. Work through the phases i
 - [ ] Add semantic checks beyond JSON Schema (duplicate IDs, dangling references, invalid composition, unsupported relation semantics and policy constraints).
 - [ ] Preserve unknown vendor extensions safely and round-trip supported CALM documents without silently dropping data.
 - [ ] Map discovered source evidence to CALM nodes/relationships only where evidence justifies the mapping; do not infer runtime connectivity from static imports.
-- [ ] Implement baseline-vs-current architecture drift reports: added/removed/changed components, dependencies, interfaces and metadata.
+- [x] Implement deterministic baseline-vs-current snapshot drift reports for added/removed/changed nodes and relationships, with before/after values and provenance (interfaces and semantic impact classification remain future work).
 - [ ] Classify drift by severity and evidence; support explicit, auditable baseline selection and machine-readable JSON output.
-- [ ] Add golden CALM fixtures, invalid-document fixtures, round-trip tests and drift regression tests.
+- [ ] Add golden CALM fixtures, invalid-document fixtures, round-trip tests and expanded drift regression tests.
 
 **Acceptance criteria**
 
