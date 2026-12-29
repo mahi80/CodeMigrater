@@ -1,12 +1,10 @@
 """Read-only, bounded source discovery. No discovered code is executed."""
 from __future__ import annotations
-
 import hashlib
 import os
 import re
 from pathlib import Path
 from typing import Iterable
-
 from codemigrater.models import GraphNode, GraphRelationship, GraphSnapshot, Provenance
 
 SUPPORTED = {".py": "python", ".java": "java", ".ts": "typescript",
@@ -15,33 +13,17 @@ SKIP_DIRS = {".git", ".hg", ".svn", "node_modules", ".venv", "venv", "env",
              "__pycache__", "dist", "build", "target", "vendor", ".next",
              ".pytest_cache", ".mypy_cache", ".ruff_cache", "coverage"}
 IMPORT_PATTERNS = {
-    "python": [
-        re.compile(r"^\s*from\s+([.\w]+)\s+import\s+", re.M),
-        re.compile(r"^\s*import\s+([\w.]+)", re.M),
-    ],
+    "python": [re.compile(r"^\s*from\s+([.\w]+)\s+import\s+", re.M),
+               re.compile(r"^\s*import\s+([\w.]+)", re.M)],
     "java": [re.compile(r"^\s*import\s+(?:static\s+)?([\w.]+)\s*;", re.M)],
-    "typescript": [
-        re.compile(r"""\b(?:import|export)\s+(?:[^;]*?\s+from\s+)?["']([^"']+)["']"""),
-        re.compile(r"""\bimport\s*\(\s*["']([^"']+)["']\s*\)"""),
-    ],
-    "javascript": [
-        re.compile(r"""\b(?:import|export)\s+(?:[^;]*?\s+from\s+)?["']([^"']+)["']"""),
-        re.compile(r"""\b(?:require|import)\s*\(\s*["']([^"']+)["']\s*\)"""),
-    ],
+    "typescript": [re.compile(r"""\b(?:import|export)\s+(?:[^;]*?\s+from\s+)?["']([^"']+)["']"""),
+                   re.compile(r"""\bimport\s*\(\s*["']([^"']+)["']\s*\)""")],
+    "javascript": [re.compile(r"""\b(?:import|export)\s+(?:[^;]*?\s+from\s+)?["']([^"']+)["']"""),
+                   re.compile(r"""\b(?:require|import)\s*\(\s*["']([^"']+)["']\s*\)""")],
 }
-
 
 class DiscoveryError(ValueError):
     pass
-
-
-def _inside(path: Path, root: Path) -> bool:
-    try:
-        path.relative_to(root)
-        return True
-    except ValueError:
-        return False
-
 
 def _iter_files(root: Path, max_files: int) -> Iterable[Path]:
     count = 0
@@ -57,17 +39,16 @@ def _iter_files(root: Path, max_files: int) -> Iterable[Path]:
                 raise DiscoveryError(f"Repository exceeds configured limit of {max_files} source files")
             yield path
 
-
 def _line_for(content: str, match_start: int) -> int:
     return content.count("\n", 0, match_start) + 1
 
-
 def scan_repository(root_path: str | Path, *, max_files: int = 5000,
                     max_file_bytes: int = 1_000_000) -> GraphSnapshot:
+    if max_files < 1 or max_file_bytes < 1:
+        raise DiscoveryError("Scan limits must be positive integers")
     root = Path(root_path).expanduser().resolve(strict=True)
     if not root.is_dir():
         raise DiscoveryError("Repository root must be a directory")
-
     files = list(_iter_files(root, max_files))
     relative_paths = {p: p.relative_to(root).as_posix() for p in files}
     nodes: list[GraphNode] = []
@@ -75,7 +56,6 @@ def scan_repository(root_path: str | Path, *, max_files: int = 5000,
     file_ids: dict[Path, str] = {}
     import_records: list[tuple[Path, str, int]] = []
     warnings: list[str] = []
-
     for path in files:
         rel = relative_paths[path]
         try:
@@ -89,19 +69,13 @@ def scan_repository(root_path: str | Path, *, max_files: int = 5000,
         language = SUPPORTED[path.suffix.lower()]
         file_id = "file:" + hashlib.sha256(rel.encode()).hexdigest()[:20]
         file_ids[path] = file_id
-        nodes.append(GraphNode(
-            id=file_id, type="source_file", label=path.name,
+        nodes.append(GraphNode(id=file_id, type="source_file", label=path.name,
             properties={"path": rel, "language": language, "loc": len(content.splitlines())},
-            provenance=[Provenance(file_path=rel, evidence_type="file_inventory", confidence=1.0)],
-        ))
+            provenance=[Provenance(file_path=rel, evidence_type="file_inventory", confidence=1.0)]))
         for pattern in IMPORT_PATTERNS[language]:
             for match in pattern.finditer(content):
-                specifier = match.group(1)
-                import_records.append((path, specifier, _line_for(content, match.start())))
-
-    # Resolve only unambiguous relative/local imports. External package references remain
-    # explicit unresolved observations; they are not falsely mapped to local files.
-    by_relative = {relative_paths[p]: p for p in file_ids}
+                import_records.append((path, match.group(1),
+                                       content.count("\n", 0, match.start()) + 1))
     for source_path, specifier, line in import_records:
         source_id = file_ids.get(source_path)
         if not source_id:
@@ -111,39 +85,26 @@ def scan_repository(root_path: str | Path, *, max_files: int = 5000,
             candidate = (source_path.parent / specifier).resolve()
             options = [candidate, *[Path(str(candidate) + ext) for ext in SUPPORTED],
                        candidate / "__init__.py", candidate / "index.ts", candidate / "index.js"]
-            for option in options:
-                if option in file_ids:
-                    target_path = option
-                    break
+            target_path = next((option for option in options if option in file_ids), None)
         elif source_path.suffix.lower() == ".java":
             suffix = specifier.replace(".", "/") + ".java"
             target_path = next((p for p in file_ids if relative_paths[p].endswith(suffix)), None)
-
         target_id = file_ids.get(target_path) if target_path else None
         rel_id = hashlib.sha256(f"{source_id}|{specifier}|{line}".encode()).hexdigest()[:24]
-        relationships.append(GraphRelationship(
-            id="rel:" + rel_id,
-            source_id=source_id,
+        relationships.append(GraphRelationship(id="rel:" + rel_id, source_id=source_id,
             target_id=target_id or "external:" + hashlib.sha256(specifier.encode()).hexdigest()[:20],
             type="imports" if target_id else "references_external",
             properties={"specifier": specifier, "resolved": bool(target_id)},
             provenance=[Provenance(file_path=relative_paths[source_path], line=line,
-                                    evidence_type="static_import_pattern", confidence=0.85)],
-        ))
+                                   evidence_type="static_import_pattern", confidence=0.85)]))
         if not target_id:
             external_id = "external:" + hashlib.sha256(specifier.encode()).hexdigest()[:20]
             if not any(n.id == external_id for n in nodes):
                 nodes.append(GraphNode(id=external_id, type="external_dependency", label=specifier,
-                                       properties={"specifier": specifier},
-                                       provenance=[Provenance(file_path=relative_paths[source_path],
-                                                              line=line,
-                                                              evidence_type="static_import_pattern",
-                                                              confidence=0.85)]))
-
-    graph_seed = str(root).encode()
-    graph_id = "repo:" + hashlib.sha256(graph_seed).hexdigest()[:16]
-    snapshot_seed = "|".join(sorted(n.id for n in nodes)) + "|" + "|".join(
-        sorted(r.id for r in relationships))
-    snapshot_id = hashlib.sha256(snapshot_seed.encode()).hexdigest()[:24]
-    return GraphSnapshot(graph_id=graph_id, snapshot_id=snapshot_id, source=str(root),
-                         nodes=nodes, relationships=relationships, warnings=warnings)
+                    properties={"specifier": specifier},
+                    provenance=[Provenance(file_path=relative_paths[source_path], line=line,
+                                           evidence_type="static_import_pattern", confidence=0.85)]))
+    graph_id = "repo:" + hashlib.sha256(str(root).encode()).hexdigest()[:16]
+    seed = "|".join(sorted(n.id for n in nodes)) + "|" + "|".join(sorted(r.id for r in relationships))
+    return GraphSnapshot(graph_id=graph_id, snapshot_id=hashlib.sha256(seed.encode()).hexdigest()[:24],
+                         source=str(root), nodes=nodes, relationships=relationships, warnings=warnings)
