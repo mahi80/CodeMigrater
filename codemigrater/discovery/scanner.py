@@ -55,8 +55,10 @@ def _python_imports(content: str) -> list[tuple[str, int]]:
         elif isinstance(node, ast.ImportFrom):
             prefix = "." * node.level
             module = node.module or ""
-            if prefix or module:
+            if module:
                 imports.append((prefix + module, node.lineno))
+            elif prefix:
+                imports.extend((prefix + alias.name, node.lineno) for alias in node.names)
     return sorted(imports, key=lambda item: item[1])
 
 
