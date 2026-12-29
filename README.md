@@ -6,7 +6,7 @@ CodeMigrater is an independent architecture-discovery workbench. It scans suppor
 
 ## What works today
 
-- Bounded, read-only import discovery for Python, Java, TypeScript and JavaScript, with file hashes, snapshot identity and line-level provenance.
+- Bounded, read-only import discovery for Python, Java, TypeScript and JavaScript, with Python AST extraction for valid syntax, explicit regex fallback on Python syntax errors, file hashes, snapshot identity and line-level provenance.
 - Directory-based architecture projection with evidence links. Directory grouping is a heuristic, not proof of deployed services.
 - Conservative CALM 1.3 system/service export. Static imports are not misrepresented as runtime connections.
 - Offline CALM validation against a user-supplied, locally pinned schema bundle; remote schema retrieval is disabled.
