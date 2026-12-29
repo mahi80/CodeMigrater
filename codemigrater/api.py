@@ -1,7 +1,6 @@
 """HTTP API for local discovery and deterministic policy evaluation."""
 from __future__ import annotations
 
-import json
 import os
 from pathlib import Path
 from fastapi import FastAPI, HTTPException
@@ -9,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from codemigrater.discovery.scanner import DiscoveryError, scan_repository
 from codemigrater.governance.policy import evaluate_policies, validate_policy_document
+from codemigrater.models import GraphSnapshot
 
 app = FastAPI(title="CodeMigrater API", version="0.1.0",
               description="Read-only architecture discovery and governance foundation")
@@ -54,10 +54,8 @@ def scan(request: ScanRequest) -> dict:
 def evaluate(request: PolicyRequest) -> dict:
     try:
         policy = validate_policy_document(request.policy)
-        result = evaluate_policies(
-            __import__("codemigrater.models", fromlist=["GraphSnapshot"]).GraphSnapshot.model_validate(request.graph),
-            policy,
-        )
+        graph = GraphSnapshot.model_validate(request.graph)
+        result = evaluate_policies(graph, policy)
         return result.model_dump(mode="json")
     except (ValueError, TypeError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
