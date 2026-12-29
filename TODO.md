@@ -47,7 +47,9 @@ This is the implementation backlog for the coding bot. Work through the phases i
 - [ ] Import/export round trips preserve supported fields and extensions.
 - [ ] Drift output is deterministic, traceable to evidence and distinguishes observed changes from heuristic changes.
 
-- [x] Add consolidated governance reporting through API and offline CLI, combining policy evaluation, optional CALM comparison and optional drift analysis with explicit pass/fail/indeterminate outcomes. (Missing runtime evidence and incomplete mapping remain indeterminate; this is not a certification.)\n\n## Phase 3 — Gremlin runtime integration and graph reconciliation
+- [x] Add consolidated governance reporting through API and offline CLI, combining policy evaluation, optional CALM comparison and optional drift analysis with explicit pass/fail/indeterminate outcomes. (Missing runtime evidence and incomplete mapping remain indeterminate; this is not a certification.)
+
+## Phase 3 — Gremlin runtime integration and graph reconciliation
 
 - [ ] Add a real Gremlin Server integration test profile using the pinned TinkerPop version in Docker Compose.
 - [ ] Test vertex and edge creation, parameter binding, idempotent upserts, snapshot replacement and cleanup against a live server.
@@ -122,7 +124,8 @@ This is the implementation backlog for the coding bot. Work through the phases i
 - Optional runtime relationship properties `source_interfaces` and `destination_interfaces` are compared with CALM endpoint interface IDs. Missing evidence, mismatches and matching identifiers are distinct. Matching identifiers do not prove protocol/schema compatibility.
 - Many-to-one CALM-to-discovered mappings are treated as ambiguous and excluded from evaluation.
 - Deterministic policy rules now support `require_node_type` and `forbid_relationship_type` in addition to existing dependency, test-file and source-count rules.
-- Focused tests cover interface evidence, ambiguous mappings and architecture policy gates. Latest GitHub Actions runs are pending; acceptance is not complete until they pass.
+- Focused tests cover interface evidence, ambiguous mappings, architecture policy gates, schema-bundle failure modes and consolidated governance outcomes.
+- Latest hardening commit `2bf5047` passed both push and pull-request CI workflows: lint, unit/API tests, repository discovery/policy gate and security-as-code gate. Live Gremlin execution remains unverified without a configured endpoint.
 
 ## Bot progress log
 
