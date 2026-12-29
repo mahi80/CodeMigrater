@@ -51,6 +51,9 @@ def test_gremlin_adapter_uses_bound_parameters_and_replaces_graph_edges(monkeypa
     assert any("addE('CM_REL')" in script and bindings["rid"] == "ab"
                for script, bindings in fake.calls)
     assert all("repo:test" not in script for script, _ in fake.calls)
+    assert all("label" not in bindings for _, bindings in fake.calls)
+    node_call = next((script, bindings) for script, bindings in fake.calls if "addV('CM_Node')" in script)
+    assert node_call[1]["node_label"] == "A"
 
 
 def test_gremlin_projection_cleanup_is_graph_scoped_and_precedes_rebuild(monkeypatch):
