@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from typing import Any
-from codemigrater.models import GraphSnapshot, PolicyFinding, PolicyResult, Provenance
+from codemigrater.models import GraphSnapshot, PolicyFinding, PolicyResult
 
 
 def evaluate_policies(graph: GraphSnapshot, policy: dict[str, Any]) -> PolicyResult:
