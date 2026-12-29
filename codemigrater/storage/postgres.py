@@ -91,3 +91,33 @@ class PostgresSnapshotStore:
                     (snapshot.snapshot_id,rel.id,rel.source_id,rel.target_id,rel.type,
                      json.dumps(rel.properties),json.dumps([p.model_dump(mode="json") for p in rel.provenance])),
                 )
+
+    def list_latest_snapshots(self, graph_id: str | None = None) -> list[GraphSnapshot]:
+        """Load the newest durable snapshot for each graph identity.
+
+        Reconciliation intentionally projects the latest state per graph_id;
+        historical snapshots remain available in PostgreSQL but are not replayed
+        into the current-state Gremlin projection.
+        """
+        query = """
+            SELECT DISTINCT ON (graph_id) payload
+            FROM cm_graph_snapshots
+            {where_clause}
+            ORDER BY graph_id, created_at DESC, snapshot_id DESC
+        """
+        if graph_id is None:
+            sql = query.format(where_clause="")
+            params = ()
+        else:
+            sql = query.format(where_clause="WHERE graph_id = %s")
+            params = (graph_id,)
+        with self._psycopg.connect(self._dsn) as conn:
+            rows = conn.execute(sql, params).fetchall()
+        snapshots = []
+        for row in rows:
+            payload = row[0]
+            if isinstance(payload, str):
+                payload = json.loads(payload)
+            snapshots.append(GraphSnapshot.model_validate(payload))
+        return snapshots
+
