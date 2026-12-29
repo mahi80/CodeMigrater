@@ -66,13 +66,13 @@ class GremlinSnapshotStore:
         for node in snapshot.nodes:
             self._submit(
                 """g.addV('CM_Node').property('id', nid)
-                   .property('node_type', nt).property('label', label)
+                   .property('node_type', nt).property('label', node_label)
                    .property('snapshot_id', sid).property('graph_id', gid)
                    .property('properties', props).iterate()""",
                 {
                     "nid": node.id,
                     "nt": node.type,
-                    "label": node.label,
+                    "node_label": node.label,
                     "sid": snapshot.snapshot_id,
                     "gid": gid,
                     "props": json.dumps(node.properties, separators=(",", ":")),
