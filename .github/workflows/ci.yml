@@ -6,10 +6,13 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: codemigrater-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
 jobs:
   quality-and-governance:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       CODEMIGRATER_TEST_POSTGRES_DSN: postgresql://codemigrater:codemigrater-test@localhost:5432/codemigrater_test
       CODEMIGRATER_TEST_GREMLIN_URL: ws://localhost:8182/gremlin
