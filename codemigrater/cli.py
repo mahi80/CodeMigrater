@@ -15,12 +15,21 @@ def main() -> None:
     scan.add_argument("repository")
     scan.add_argument("--out", default="codemigrater-graph.json")
     scan.add_argument("--max-files", type=int, default=5000)
+    reconcile = sub.add_parser("reconcile-gremlin", help="Rebuild Gremlin current state from PostgreSQL")
+    reconcile.add_argument("--graph-id", help="Reconcile only this graph identity")
+    reconcile.add_argument("--dry-run", action="store_true", help="Count selected snapshots without writing Gremlin")
     evaluate = sub.add_parser("evaluate", help="Evaluate a JSON policy against a graph snapshot")
     evaluate.add_argument("graph")
     evaluate.add_argument("policy")
     args = parser.parse_args()
 
-    if args.command == "scan":
+    if args.command == "reconcile-gremlin":
+        from dataclasses import asdict
+        from codemigrater.storage.reconcile import reconcile_from_environment
+        result = reconcile_from_environment(graph_id=args.graph_id, dry_run=args.dry_run)
+        print(json.dumps(asdict(result), indent=2))
+        raise SystemExit(1 if result.failed_graph_ids else 0)
+    elif args.command == "scan":
         graph = scan_repository(args.repository, max_files=args.max_files)
         Path(args.out).write_text(graph.model_dump_json(indent=2), encoding="utf-8")
         print(f"Wrote {len(graph.nodes)} nodes and {len(graph.relationships)} relationships to {args.out}")
