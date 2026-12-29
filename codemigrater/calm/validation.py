@@ -50,15 +50,16 @@ def validate_calm_document(document: dict, schema_path: str | Path,
                 if schema_id in registered_ids:
                     raise ValueError(f"Duplicate CALM schema $id in bundle: {schema_id}")
                 registered_ids.add(schema_id)
-                try:
-                    resource_validator = validators.validator_for(
-                        resource_doc, default=Draft202012Validator
-                    )
-                    resource_validator.check_schema(resource_doc)
+            try:
+                resource_validator = validators.validator_for(
+                    resource_doc, default=Draft202012Validator
+                )
+                resource_validator.check_schema(resource_doc)
+                if schema_id is not None:
                     resource = Resource.from_contents(resource_doc)
-                except Exception as exc:
-                    raise ValueError(f"Invalid CALM schema resource: {candidate.name}") from exc
-                registry = registry.with_resource(schema_id, resource)
+                    registry = registry.with_resource(schema_id, resource)
+            except Exception as exc:
+                raise ValueError(f"Invalid CALM schema resource: {candidate.name}") from exc
     if root_id is not None:
         if root_id in registered_ids:
             raise ValueError(f"Root CALM schema $id is duplicated in bundle: {root_id}")
