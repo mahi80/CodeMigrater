@@ -7,16 +7,26 @@ CodeMigrater is an independently deployable application. It borrows patterns and
 ## Logical pipeline
 
 1. **Discovery** reads source files without executing them and records file-level import evidence.
-2. **Internal graph contract** represents source files, external references, relationships, provenance and immutable snapshots.
-3. **Architecture projection** will aggregate source evidence into architecture-level components without deleting source-level detail.
-4. **CALM adapter** validates documents against an explicitly supplied CALM schema. The project does not embed an invented CALM schema or claim conformance without a pinned official schema and fixtures.
-5. **Graph storage** uses a pluggable adapter. The optional Neo4j writer is an initial persistence implementation; Amazon Neptune support is a later adapter.
-6. **Governance** evaluates deterministic, version-controlled policy documents. Only error/critical findings block by default.
+2. **Source graph** stores file nodes, external dependency observations, relationships, line provenance and content-addressed snapshots.
+3. **Architecture projection** aggregates files by top-level directory into logical components. It preserves links to source-file IDs and dependency evidence. This grouping is explicitly heuristic and is not presented as proof of deployable service boundaries.
+4. **CALM adapter** validates documents against an explicitly supplied CALM schema. Complete CALM import/export mapping is planned after the official schema version and fixture set are pinned.
+5. **Graph persistence** stores durable snapshot payloads and normalized rows in PostgreSQL, and projects nodes/edges into a Gremlin graph for traversal. PostgreSQL is the durable record; Gremlin is rebuildable. These writes are not a distributed transaction.
+6. **Governance** evaluates deterministic, version-controlled policy documents. Error and critical findings block by default; warning and info findings do not.
 7. **AI agents** are planned as advisory interfaces. All proposed actions must pass deterministic policy checks and human approval where configured.
 
-## Provenance
+## Main API workflow
 
-Every statically discovered import relationship records the source file and line. Confidence is a heuristic indicator, not proof of runtime communication. Unresolved imports are represented as external references rather than guessed local edges.
+`POST /v1/pipeline/scan` accepts a repository root and optional persistence backends. It returns the source snapshot and architecture projection. With `persist: true`, it writes both graph levels to the configured PostgreSQL and/or Gremlin stores.
+
+## Provenance and identity
+
+- Source file and relationship IDs are scoped to a repository identity derived from the canonical local root path.
+- Snapshot IDs include node properties and relationship evidence, including source content hashes.
+- Every statically discovered import relationship records source file and line.
+- Confidence is heuristic, not proof of runtime communication.
+- Unresolved imports are represented as external references rather than guessed local edges.
+
+The current root-path repository identity is stable within a workspace, but not yet portable across different clone paths. Git remote identity and tenant-aware identity are planned.
 
 ## Security boundaries
 
@@ -29,4 +39,4 @@ Every statically discovered import relationship records the source file and line
 
 ## Current limitations
 
-The initial scanner uses conservative language-specific regular expressions. It does not resolve all package managers, dynamic imports, reflection, generated code, runtime traffic or deployment topology. Architecture discovery must report these limits rather than infer certainty.
+The initial scanner uses conservative language-specific import patterns. It does not resolve all package managers, dynamic imports, reflection, generated code, runtime traffic or deployment topology. Architecture discovery must report these limits rather than infer certainty.
