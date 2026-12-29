@@ -110,5 +110,41 @@ def test_calm_import_endpoint_returns_loss_preserving_graph(tmp_path):
     response = TestClient(app).post("/v1/calm/import", json={"document": document})
     assert response.status_code == 200
     body = response.json()
-    assert body["nodes"][0]["properties"]["calm_document"] == document["nodes"][0]
+    service_node = next(node for node in body["nodes"] if node["properties"].get("calm_unique_id") == "service")\n    assert service_node["properties"]["calm_document"] == document["nodes"][0]
     assert body["graph_id"].startswith("calm:")
+
+
+def test_calm_compare_endpoint_reports_static_edges_as_unverified():
+    from codemigrater.models import GraphNode, GraphRelationship, GraphSnapshot
+    graph = GraphSnapshot(
+        graph_id="repo:api", snapshot_id="scan", source="fixture://api",
+        nodes=[
+            GraphNode(id="gateway", type="service", label="Gateway"),
+            GraphNode(id="orders", type="service", label="Orders"),
+        ],
+        relationships=[GraphRelationship(
+            id="imports", source_id="gateway", target_id="orders", type="imports"
+        )],
+    )
+    calm = {
+        "nodes": [
+            {"unique-id": "gateway-calm", "node-type": "service", "name": "Gateway",
+             "description": "Gateway"},
+            {"unique-id": "orders-calm", "node-type": "service", "name": "Orders",
+             "description": "Orders"},
+        ],
+        "relationships": [{
+            "unique-id": "gateway-orders",
+            "relationship-type": {"connects": {
+                "source": {"node": "gateway-calm", "interfaces": []},
+                "destination": {"node": "orders-calm", "interfaces": []},
+            }},
+        }],
+    }
+    response = TestClient(app).post("/v1/calm/compare", json={
+        "graph": graph.model_dump(mode="json"),
+        "calm_document": calm,
+        "node_mapping": {"gateway-calm": "gateway", "orders-calm": "orders"},
+    })
+    assert response.status_code == 200
+    assert response.json()["expected_connections"][0]["status"] == "not_verified"
