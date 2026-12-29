@@ -21,7 +21,7 @@ def compare_with_calm_baseline(
     calm_nodes = {
         str(node.properties["calm_unique_id"]): node
         for node in baseline.nodes
-        if node.properties.get("calm_unique_id")
+        if node.properties.get("calm_unique_id") and node.type != "calm_relationship"
     }
     calm_relationships = [
         node for node in baseline.nodes
