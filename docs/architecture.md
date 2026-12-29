@@ -6,7 +6,7 @@ CodeMigrater is an independently deployable application. It borrows patterns and
 
 ## Logical pipeline
 
-1. **Discovery** reads source files and supported dependency manifests without executing source or build tooling. Python imports use the standard-library AST parser when syntax is valid; Java, JavaScript and TypeScript imports remain pattern-based. Manifest evidence currently covers `pyproject.toml`, `requirements.txt`, `package.json`, Maven `pom.xml`, and basic Gradle dependency declarations.
+1. **Discovery** reads source files and supported dependency manifests without executing source or build tooling. Python imports use the standard-library AST parser when syntax is valid; Java, JavaScript and TypeScript imports remain pattern-based. Manifest evidence currently covers `pyproject.toml`, `requirements.txt`, `package.json`, Maven `pom.xml`, and Gradle `implementation`, `api`, `compileOnly`, `runtimeOnly`, `testImplementation`, `testRuntimeOnly` and `annotationProcessor` declarations.
 2. **Source graph** stores file nodes, external import observations, declared dependency nodes, manifest-to-dependency relationships, provenance and content-addressed snapshots. Manifest constraints are declarations, not resolved versions; transitive dependency graphs are not inferred.
 3. **Architecture projection** aggregates files by top-level directory into logical components. It preserves links to source-file IDs and dependency evidence. This grouping is explicitly heuristic and is not presented as proof of deployable service boundaries.
 4. **CALM adapter** validates documents against an explicitly supplied CALM schema. Complete CALM import/export mapping is planned after the official schema version and fixture set are pinned.
