@@ -4,15 +4,32 @@ on:
     branches: [main, "feat/**"]
   pull_request:
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
-  test:
+  quality-and-governance:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install --upgrade pip
-      - run: pip install -e ".[dev,calm]"
-      - run: ruff check codemigrater tests
-      - run: pytest
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,calm]"
+      - name: Lint
+        run: ruff check codemigrater tests scripts
+      - name: Unit and API tests
+        run: pytest
+      - name: Repository discovery and policy gate
+        run: python scripts/ci_gate.py . examples/policy.json
+      - name: Upload graph snapshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: codemigrater-discovery-snapshot
+          path: codemigrater-ci-graph.json
+          if-no-files-found: ignore
