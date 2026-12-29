@@ -137,3 +137,38 @@ def test_requirements_variants_and_gradle_declarations_are_discovered(tmp_path):
                    if node.label == "org.example:testkit:2.0.0")
     assert testkit.properties["scope"] == "testImplementation"
 
+def test_uv_lock_records_locked_packages_and_dependency_edges(tmp_path):
+    (tmp_path / "uv.lock").write_text(
+        'version = 1\n'
+        '[[package]]\nname = "alpha"\nversion = "1.2.0"\n'
+        'dependencies = [{ name = "beta", specifier = ">=2" }]\n'
+        '[[package]]\nname = "beta"\nversion = "2.1.0"\n',
+        encoding="utf-8",
+    )
+    graph = scan_repository(tmp_path)
+    locked = {node.label for node in graph.nodes if node.type == "locked_dependency"}
+    assert locked == {"alpha==1.2.0", "beta==2.1.0"}
+    edge = next(rel for rel in graph.relationships if rel.type == "lockfile_depends_on")
+    assert edge.properties["specifier"] == ">=2"
+    assert edge.provenance[0].evidence_type == "lockfile_dependency"
+
+
+def test_poetry_lock_records_locked_packages_without_guessing_edges(tmp_path):
+    (tmp_path / "poetry.lock").write_text(
+        '[[package]]\nname = "sample"\nversion = "3.4.5"\n'
+        'category = "main"\noptional = false\n',
+        encoding="utf-8",
+    )
+    graph = scan_repository(tmp_path)
+    locked = next(node for node in graph.nodes if node.type == "locked_dependency")
+    assert locked.label == "sample==3.4.5"
+    assert locked.properties["lockfile"] == "poetry.lock"
+    assert not any(rel.type == "lockfile_depends_on" for rel in graph.relationships)
+
+
+def test_malformed_python_lockfile_is_reported(tmp_path):
+    (tmp_path / "uv.lock").write_text("not = [valid", encoding="utf-8")
+    graph = scan_repository(tmp_path)
+    assert any("Could not parse dependency manifest uv.lock" in warning
+               for warning in graph.warnings)
+
