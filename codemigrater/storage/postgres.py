@@ -57,10 +57,17 @@ class PostgresSnapshotStore:
                 """INSERT INTO cm_graph_snapshots
                    (snapshot_id, graph_id, schema_version, source, created_at, payload)
                    VALUES (%s,%s,%s,%s,%s,%s::jsonb)
-                   ON CONFLICT(snapshot_id) DO UPDATE SET payload=EXCLUDED.payload""",
+                   ON CONFLICT(snapshot_id) DO UPDATE SET graph_id=EXCLUDED.graph_id,\n                   schema_version=EXCLUDED.schema_version,source=EXCLUDED.source,\n                   created_at=EXCLUDED.created_at,payload=EXCLUDED.payload""",
                 (snapshot.snapshot_id, snapshot.graph_id, snapshot.schema_version,
                  snapshot.source, snapshot.created_at, json.dumps(payload)),
             )
+            # A snapshot ID is a complete replacement unit. Delete its previous
+            # normalized projection inside this transaction so removed entities
+            # cannot survive a retry or a corrected snapshot payload.
+            conn.execute("DELETE FROM cm_graph_relationships WHERE snapshot_id=%s",
+                         (snapshot.snapshot_id,))
+            conn.execute("DELETE FROM cm_graph_nodes WHERE snapshot_id=%s",
+                         (snapshot.snapshot_id,))
             for node in snapshot.nodes:
                 conn.execute(
                     """INSERT INTO cm_graph_nodes
