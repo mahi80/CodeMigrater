@@ -19,6 +19,7 @@ def main() -> None:
     drift.add_argument("baseline")
     drift.add_argument("current")
     drift.add_argument("--out", help="Write JSON report to this path instead of stdout")
+    drift.add_argument("--policy", help="Optional JSON file containing deterministic drift_rules")
     reconcile = sub.add_parser("reconcile-gremlin", help="Rebuild Gremlin current state from PostgreSQL")
     reconcile.add_argument("--graph-id", help="Reconcile only this graph identity")
     reconcile.add_argument("--dry-run", action="store_true", help="Count selected snapshots without writing Gremlin")
@@ -29,10 +30,13 @@ def main() -> None:
 
     if args.command == "drift":
         from codemigrater.models import GraphSnapshot
-        from codemigrater.architecture.drift import compare_snapshots
+        from codemigrater.architecture.drift import compare_snapshots, classify_drift
         baseline = GraphSnapshot.model_validate_json(Path(args.baseline).read_text(encoding="utf-8"))
         current = GraphSnapshot.model_validate_json(Path(args.current).read_text(encoding="utf-8"))
         report = compare_snapshots(baseline, current)
+        if args.policy:
+            policy = json.loads(Path(args.policy).read_text(encoding="utf-8"))
+            report = classify_drift(report, policy)
         rendered = json.dumps(report, indent=2, sort_keys=True)
         if args.out:
             Path(args.out).write_text(rendered + "\\n", encoding="utf-8")
