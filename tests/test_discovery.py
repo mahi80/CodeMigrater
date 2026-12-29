@@ -227,3 +227,28 @@ def test_npm_package_lock_v2_links_root_dev_dependency_to_top_level_package(tmp_
     assert edge.target_id == locked.id
     assert edge.properties["specifier"] == "^3.0.0"
     assert edge.properties["scope"] == "dev"
+
+
+def test_requirements_parser_preserves_url_fragments_and_joins_continuations(tmp_path):
+    (tmp_path / "requirements.txt").write_text(
+        "# ignored comment\n"
+        "package-a>=1.2 \\\n"
+        "    ,<2.0  # bounded release\n"
+        "package-b @ https://example.invalid/pkg.whl#sha256=abcdef123456\n"
+        "package-c==3.0    # ordinary inline comment\n"
+        "-r other-requirements.txt\n"
+        "--extra-index-url https://packages.example.invalid/simple\n",
+        encoding="utf-8",
+    )
+    graph = scan_repository(tmp_path)
+    labels = {node.label for node in graph.nodes if node.type == "declared_dependency"}
+    assert "package-a>=1.2 ,<2.0" in labels
+    assert "package-b @ https://example.invalid/pkg.whl#sha256=abcdef123456" in labels
+    assert "package-c==3.0" in labels
+    assert not any(label.startswith(("#", "-r", "--")) for label in labels)
+
+
+def test_requirements_parser_warns_on_unfinished_continuation(tmp_path):
+    (tmp_path / "requirements-dev.txt").write_text("package-a>=1.0 \\\n", encoding="utf-8")
+    graph = scan_repository(tmp_path)
+    assert any("Incomplete line continuation" in warning for warning in graph.warnings)
