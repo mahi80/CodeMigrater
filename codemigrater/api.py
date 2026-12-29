@@ -57,6 +57,17 @@ class CalmCompareRequest(StrictRequest):
     calm_document: dict
     node_mapping: dict[str, str] = Field(default_factory=dict)
 
+class GovernanceReportRequest(StrictRequest):
+    graph: dict
+    policy: dict
+    calm_document: dict | None = None
+    node_mapping: dict[str, str] = Field(default_factory=dict)
+    baseline: dict | None = None
+    current: dict | None = None
+    drift_policy: dict | None = None
+    expected_baseline_snapshot_id: str | None = Field(default=None, min_length=1, max_length=256)
+    baseline_registry: dict | None = None
+
 class CalmValidateRequest(StrictRequest):
     document: dict
     schema_path: str | None = Field(default=None, max_length=4096)
@@ -216,6 +227,24 @@ def evaluate(request: PolicyRequest) -> dict:
         policy = validate_policy_document(request.policy)
         return evaluate_policies(GraphSnapshot.model_validate(request.graph), policy).model_dump(mode="json")
     except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+@app.post("/v1/governance/report")
+def governance_report(request: GovernanceReportRequest) -> dict:
+    """Return a deterministic aggregate of supplied policy, CALM and drift checks."""
+    try:
+        from codemigrater.architecture.report import build_governance_report
+        graph = GraphSnapshot.model_validate(request.graph)
+        baseline = GraphSnapshot.model_validate(request.baseline) if request.baseline is not None else None
+        current = GraphSnapshot.model_validate(request.current) if request.current is not None else None
+        return build_governance_report(
+            graph, request.policy, calm_document=request.calm_document,
+            node_mapping=request.node_mapping, baseline=baseline, current=current,
+            drift_policy=request.drift_policy,
+            expected_baseline_snapshot_id=request.expected_baseline_snapshot_id,
+            baseline_registry=request.baseline_registry,
+        )
+    except (KeyError, ValueError, TypeError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 @app.post("/v1/pipeline/scan")
