@@ -1,0 +1,39 @@
+# Deterministic architecture governance
+
+CodeMigrater governance is rule-driven. A policy is JSON configuration, not LLM output, and cannot be overridden by recommendations.
+
+## Architecture policy rules
+
+The `POST /v1/governance/evaluate` endpoint and `codemigrater evaluate graph.json policy.json` support:
+
+| Rule kind | Required configuration | Behavior |
+|---|---|---|
+| `forbid_external_dependency` | `specifiers` and/or `prefixes` | Reports matching `references_external` edges |
+| `require_node_type` | `node_type` | Fails when the graph has no node of the required type |
+| `forbid_relationship_type` | `relationship_type` | Reports every relationship of the prohibited type |
+| `require_tests` | none | Requires a discovered path containing `test` or beginning `spec/` |
+| `max_source_files` | `maximum` | Fails when source-file node count exceeds the configured maximum |
+
+Each rule has an `id` and optional severity: `info`, `warning`, `error` or `critical`. Error and critical findings block the policy result. Unsupported rule kinds are reported as warnings rather than silently ignored.
+
+## Drift severity policy
+
+Architecture drift uses a separate `drift_rules` array. Each rule requires:
+- `id`: stable rule identifier.
+- `entity_kind`: `nodes`, `relationships` or `any`.
+- `change_kind`: `added`, `removed`, `changed` or `any`.
+- `severity`: `info`, `warning`, `error` or `critical`.
+- Optional `entity_type`: exact graph entity type.
+
+Rules are evaluated in order; the first match wins. Unmatched changes remain `info`. The output includes the matched rule ID and the baseline/current snapshot IDs. This is explicit policy classification, not a machine-inferred risk score.
+
+Example policy: [`examples/drift-policy.json`](../examples/drift-policy.json).
+
+## Evidence and interpretation
+
+- Findings retain provenance when the triggering graph relationship has evidence.
+- Missing evidence must not be interpreted as proof that a control or connection is absent in production.
+- Static imports do not prove runtime connectivity.
+- A CALM expected connection is only runtime-verified when a directed discovered relationship has provenance origin `runtime`.
+- Interface IDs can be compared when runtime relationship properties explicitly contain `source_interfaces` and `destination_interfaces`. Matching identifiers do not prove protocol, schema, authentication or behavioral compatibility.
+- Baseline identity is explicit. The drift CLI supports `--expect-baseline-snapshot-id` to fail if the selected baseline file is not the approved snapshot.
