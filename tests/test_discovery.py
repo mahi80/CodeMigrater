@@ -72,3 +72,48 @@ def test_python_relative_from_import_without_module_resolves_alias(tmp_path):
     edge = next(r for r in graph.relationships if r.type == "imports")
     assert edge.properties["specifier"] == ".service"
 
+def test_dependency_manifests_create_declared_dependency_evidence(tmp_path):
+    import json
+
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname = "sample"\ndependencies = ["fastapi>=0.115", "pydantic>=2"]\n'
+        '[project.optional-dependencies]\ntest = ["pytest>=8"]\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "package.json").write_text(json.dumps({
+        "dependencies": {"react": "^19.0.0"},
+        "devDependencies": {"vitest": "^3.0.0"},
+    }), encoding="utf-8")
+    graph = scan_repository(tmp_path)
+    deps = [node for node in graph.nodes if node.type == "declared_dependency"]
+    labels = {node.label for node in deps}
+    assert "fastapi>=0.115" in labels
+    assert "pydantic>=2" in labels
+    assert "pytest>=8" in labels
+    assert "react@^19.0.0" in labels
+    assert "vitest@^3.0.0" in labels
+    assert all(node.properties.get("resolved_version") is None for node in deps)
+    assert any(rel.type == "declares_dependency" for rel in graph.relationships)
+
+
+def test_dependency_manifest_parser_reports_invalid_manifest(tmp_path):
+    (tmp_path / "pyproject.toml").write_text("[project\ninvalid", encoding="utf-8")
+    graph = scan_repository(tmp_path)
+    assert any("Could not parse dependency manifest pyproject.toml" in warning
+               for warning in graph.warnings)
+
+
+def test_maven_dependency_manifest_is_read_without_build_execution(tmp_path):
+    (tmp_path / "pom.xml").write_text(
+        "<project xmlns='http://maven.apache.org/POM/4.0.0'>"
+        "<dependencies><dependency><groupId>org.example</groupId>"
+        "<artifactId>sample</artifactId><version>1.2.3</version>"
+        "<scope>test</scope></dependency></dependencies></project>",
+        encoding="utf-8",
+    )
+    graph = scan_repository(tmp_path)
+    dependency = next(node for node in graph.nodes
+                      if node.type == "declared_dependency")
+    assert dependency.label == "org.example:sample:1.2.3"
+    assert dependency.properties["scope"] == "test"
+
