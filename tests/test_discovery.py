@@ -189,9 +189,14 @@ def test_npm_package_lock_records_locked_packages_and_dependency_edges(tmp_path)
     graph = scan_repository(tmp_path)
     locked = {node.label for node in graph.nodes if node.type == "locked_dependency"}
     assert locked == {"alpha@1.2.0", "beta@2.1.0"}
-    edge = next(rel for rel in graph.relationships if rel.type == "lockfile_depends_on")
-    assert edge.properties["specifier"] == "^2.0.0"
-    assert edge.provenance[0].evidence_type == "lockfile_dependency"
+    edges = [rel for rel in graph.relationships if rel.type == "lockfile_depends_on"]
+    transitive_edge = next(rel for rel in edges if rel.properties.get("dependency_origin") is None)
+    root_edge = next(rel for rel in edges if rel.properties.get("dependency_origin") == "root_manifest")
+    assert transitive_edge.properties["specifier"] == "^2.0.0"
+    assert transitive_edge.provenance[0].evidence_type == "lockfile_dependency"
+    assert root_edge.properties["specifier"] == "^1.0.0"
+    assert root_edge.properties["scope"] == "runtime"
+    assert root_edge.provenance[0].evidence_type == "lockfile_root_dependency"
 
 
 def test_malformed_npm_package_lock_is_reported(tmp_path):
@@ -200,3 +205,25 @@ def test_malformed_npm_package_lock_is_reported(tmp_path):
     assert any("Could not parse dependency manifest package-lock.json" in warning
                for warning in graph.warnings)
 
+
+
+def test_npm_package_lock_v2_links_root_dev_dependency_to_top_level_package(tmp_path):
+    import json
+
+    (tmp_path / "package-lock.json").write_text(json.dumps({
+        "name": "fixture", "lockfileVersion": 2,
+        "packages": {
+            "": {"name": "fixture", "devDependencies": {"vitest": "^3.0.0"}},
+            "node_modules/vitest": {"version": "3.1.0", "dev": True},
+        },
+        "dependencies": {"vitest": {"version": "3.1.0", "dev": True}},
+    }), encoding="utf-8")
+    graph = scan_repository(tmp_path)
+    locked = next(node for node in graph.nodes
+                  if node.type == "locked_dependency" and node.properties["name"] == "vitest")
+    edge = next(rel for rel in graph.relationships
+                if rel.type == "lockfile_depends_on"
+                and rel.properties.get("dependency_origin") == "root_manifest")
+    assert edge.target_id == locked.id
+    assert edge.properties["specifier"] == "^3.0.0"
+    assert edge.properties["scope"] == "dev"
