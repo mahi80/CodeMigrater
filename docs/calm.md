@@ -49,3 +49,5 @@ Use `POST /v1/calm/compare` with:
 The report identifies mapped and unmapped baseline nodes and evaluates expected CALM `connects` relationships. A connection is considered verified only when the discovered graph contains the same directed endpoint pair with provenance explicitly marked `runtime`. Static import evidence remains `not_verified`, not a pass.
 
 This is a conservative evidence comparison. It does not automatically match nodes by name, prove interface compatibility, or certify complete CALM compliance. Mapping errors and unevaluable relationships are reported separately.
+
+For interface evidence, runtime relationships may optionally carry `source_interfaces` and `destination_interfaces` arrays in their properties. The report compares these declared identifiers with the CALM endpoint interface IDs and distinguishes missing evidence from mismatches. Matching identifiers are not proof of protocol, schema, authentication or behavioral compatibility. Many-to-one mappings are rejected as ambiguous rather than silently accepted.
