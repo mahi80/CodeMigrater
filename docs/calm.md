@@ -37,3 +37,15 @@ These checks are supplemental and intentionally do not claim exhaustive validati
 The `POST /v1/calm/import` endpoint converts a semantically checked document into a graph snapshot. CALM nodes and CALM relationships are retained as separate first-class graph nodes with their complete original JSON objects in properties. Endpoint references are represented by role-labelled `calm_endpoint` edges. Alternative options remain preserved as raw relationship data and are not projected as active architecture edges.
 
 This representation is intentionally loss-preserving rather than a claim that every CALM relationship is equivalent to a CodeMigrater dependency edge. The importer is not yet a CALM 1.3 release-conformance certification or a full bidirectional round-trip implementation.
+
+
+## CALM baseline comparison
+
+Use `POST /v1/calm/compare` with:
+- `graph`: a discovered `GraphSnapshot`.
+- `calm_document`: the approved CALM architecture JSON.
+- `node_mapping`: explicit mapping from each CALM `unique-id` to a discovered graph node ID.
+
+The report identifies mapped and unmapped baseline nodes and evaluates expected CALM `connects` relationships. A connection is considered verified only when the discovered graph contains the same directed endpoint pair with provenance explicitly marked `runtime`. Static import evidence remains `not_verified`, not a pass.
+
+This is a conservative evidence comparison. It does not automatically match nodes by name, prove interface compatibility, or certify complete CALM compliance. Mapping errors and unevaluable relationships are reported separately.
