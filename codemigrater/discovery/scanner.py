@@ -6,6 +6,9 @@ import json
 import os
 import re
 import tomllib
+
+import tree_sitter_java
+from tree_sitter import Language, Parser
 from pathlib import Path
 from typing import Iterable
 from codemigrater.models import GraphNode, GraphRelationship, GraphSnapshot, Provenance
@@ -62,6 +65,30 @@ def _python_imports(content: str) -> list[tuple[str, int]]:
                 imports.extend((prefix + alias.name, node.lineno) for alias in node.names)
     return sorted(imports, key=lambda item: item[1])
 
+
+
+
+def _java_imports(content: str) -> tuple[list[tuple[str, int]], bool]:
+    """Extract Java import declarations from tree-sitter syntax nodes."""
+    parser = Parser(Language(tree_sitter_java.language()))
+    tree = parser.parse(content.encode("utf-8"))
+    imports: list[tuple[str, int]] = []
+
+    def visit(node) -> None:
+        if node.type == "import_declaration":
+            declaration = node.text.decode("utf-8", errors="replace")
+            match = re.fullmatch(
+                r"\s*import\s+(static\s+)?([\w.$]+(?:\.\*)?)\s*;\s*",
+                declaration,
+            )
+            if match:
+                specifier = ("static " if match.group(1) else "") + match.group(2)
+                imports.append((specifier, node.start_point[0] + 1))
+        for child in node.children:
+            visit(child)
+
+    visit(tree.root_node)
+    return sorted(imports, key=lambda item: item[1]), tree.root_node.has_error
 
 
 def _manifest_dependencies(root: Path, graph_id: str) -> tuple[list[GraphNode], list[GraphRelationship], list[str]]:
@@ -379,6 +406,11 @@ def scan_repository(root_path: str | Path, *, max_files: int = 5000,
                 for pattern in IMPORT_PATTERNS[language]:
                     for match in pattern.finditer(content):
                         import_records.append((path, match.group(1), _line_for(content, match.start())))
+        elif language == "java":
+            java_imports, has_errors = _java_imports(content)
+            import_records.extend((path, specifier, line) for specifier, line in java_imports)
+            if has_errors:
+                warnings.append(f"Java AST parsing reported syntax errors; partial imports retained: {rel}")
         else:
             for pattern in IMPORT_PATTERNS[language]:
                 for match in pattern.finditer(content):
@@ -406,8 +438,14 @@ def scan_repository(root_path: str | Path, *, max_files: int = 5000,
                        candidate / "__init__.py", candidate / "index.ts", candidate / "index.js"]
             target_path = next((option for option in options if option in file_ids), None)
         elif source_path.suffix.lower() == ".java":
-            suffix = specifier.replace(".", "/") + ".java"
-            target_path = next((p for p in file_ids if relative_paths[p].endswith(suffix)), None)
+            java_specifier = specifier.removeprefix("static ")
+            if java_specifier.endswith(".*"):
+                java_specifier = ""
+            elif specifier.startswith("static "):
+                java_specifier = java_specifier.rsplit(".", 1)[0]
+            if java_specifier:
+                suffix = java_specifier.replace(".", "/") + ".java"
+                target_path = next((p for p in file_ids if relative_paths[p].endswith(suffix)), None)
         target_id = file_ids.get(target_path) if target_path else None
         rel_id = hashlib.sha256(f"{source_id}|{specifier}|{line}".encode()).hexdigest()[:24]
         relationships.append(GraphRelationship(id="rel:" + rel_id, source_id=source_id,
@@ -415,7 +453,7 @@ def scan_repository(root_path: str | Path, *, max_files: int = 5000,
             type="imports" if target_id else "references_external",
             properties={"specifier": specifier, "resolved": bool(target_id)},
             provenance=[Provenance(file_path=relative_paths[source_path], line=line,
-                                   evidence_type="static_import_pattern", confidence=0.85)]))
+                                   evidence_type=("java_ast_import" if source_path.suffix.lower() == ".java" else "static_import_pattern"), confidence=(1.0 if source_path.suffix.lower() == ".java" else 0.85))]))
         if not target_id:
             external_id = "external:" + graph_id + ":" + hashlib.sha256(specifier.encode()).hexdigest()[:20]
             if not any(n.id == external_id for n in nodes):
