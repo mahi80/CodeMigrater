@@ -12,6 +12,7 @@ jobs:
     timeout-minutes: 10
     env:
       CODEMIGRATER_TEST_POSTGRES_DSN: postgresql://codemigrater:codemigrater-test@localhost:5432/codemigrater_test
+      CODEMIGRATER_TEST_GREMLIN_URL: ws://localhost:8182/gremlin
     services:
       postgres:
         image: postgres:16
@@ -26,6 +27,15 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 20
+      gremlin:
+        image: tinkerpop/gremlin-server:3.7.3
+        ports:
+          - 8182:8182
+        options: >-
+          --health-cmd "bash -c '</dev/tcp/127.0.0.1/8182'"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -40,6 +50,8 @@ jobs:
         run: ruff check --select E4,E7,E9,F codemigrater tests scripts
       - name: Unit and API tests
         run: pytest
+      - name: Live Gremlin integration
+        run: pytest -m integration tests/test_gremlin_live.py
       - name: Repository discovery and policy gate
         run: python scripts/ci_gate.py . examples/policy.json --out codemigrater-ci-graph.json
       - name: Security-as-code gate
