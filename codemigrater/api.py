@@ -49,6 +49,7 @@ class DriftCompareRequest(StrictRequest):
     baseline: dict
     current: dict
     policy: dict | None = None
+    expected_baseline_snapshot_id: str | None = Field(default=None, min_length=1, max_length=256)
 
 class CalmCompareRequest(StrictRequest):
     graph: dict
@@ -159,6 +160,8 @@ def architecture_drift(request: DriftCompareRequest) -> dict:
     try:
         baseline = GraphSnapshot.model_validate(request.baseline)
         current = GraphSnapshot.model_validate(request.current)
+        if request.expected_baseline_snapshot_id and baseline.snapshot_id != request.expected_baseline_snapshot_id:
+            raise ValueError("Baseline snapshot_id does not match expected_baseline_snapshot_id")
         report = compare_snapshots(baseline, current)
         if request.policy is not None:
             report = classify_drift(report, request.policy)
