@@ -47,7 +47,7 @@ This is the implementation backlog for the coding bot. Work through the phases i
 - [ ] Import/export round trips preserve supported fields and extensions.
 - [ ] Drift output is deterministic, traceable to evidence and distinguishes observed changes from heuristic changes.
 
-- [x] Add a consolidated governance report API combining policy evaluation, optional CALM comparison and optional drift analysis with explicit pass/fail/indeterminate outcomes. (Missing runtime evidence and incomplete mapping remain indeterminate; this is not a certification.)\n\n## Phase 3 — Gremlin runtime integration and graph reconciliation
+- [x] Add consolidated governance reporting through API and offline CLI, combining policy evaluation, optional CALM comparison and optional drift analysis with explicit pass/fail/indeterminate outcomes. (Missing runtime evidence and incomplete mapping remain indeterminate; this is not a certification.)\n\n## Phase 3 — Gremlin runtime integration and graph reconciliation
 
 - [ ] Add a real Gremlin Server integration test profile using the pinned TinkerPop version in Docker Compose.
 - [ ] Test vertex and edge creation, parameter binding, idempotent upserts, snapshot replacement and cleanup against a live server.
