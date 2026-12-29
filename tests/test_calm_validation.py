@@ -78,3 +78,36 @@ def test_validation_does_not_register_root_schema_twice_when_inside_bundle(tmp_p
         "properties": {"name": {"type": "string"}},
     }), encoding="utf-8")
     assert validate_calm_document({"name": "valid"}, root, bundle) == []
+
+
+
+@pytest.mark.parametrize("schema_id", [[], {}, 42, ""])
+def test_validation_rejects_invalid_bundle_schema_ids(tmp_path, schema_id):
+    pytest.importorskip("jsonschema")
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    resource = {
+        "$id": schema_id,
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "string",
+    }
+    (bundle / "invalid.json").write_text(json.dumps(resource), encoding="utf-8")
+    root = tmp_path / "root.json"
+    root.write_text(json.dumps({
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+    }), encoding="utf-8")
+    with pytest.raises(ValueError, match="schema \$id must be a non-empty string"):
+        validate_calm_document({}, root, bundle)
+
+
+def test_validation_rejects_invalid_root_schema_id(tmp_path):
+    pytest.importorskip("jsonschema")
+    root = tmp_path / "root.json"
+    root.write_text(json.dumps({
+        "$id": ["not", "a", "uri"],
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+    }), encoding="utf-8")
+    with pytest.raises(ValueError, match="Root CALM schema \$id"):
+        validate_calm_document({}, root)
