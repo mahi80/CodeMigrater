@@ -153,17 +153,19 @@ def test_uv_lock_records_locked_packages_and_dependency_edges(tmp_path):
     assert edge.provenance[0].evidence_type == "lockfile_dependency"
 
 
-def test_poetry_lock_records_locked_packages_without_guessing_edges(tmp_path):
+def test_poetry_lock_records_locked_packages_and_declared_edges(tmp_path):
     (tmp_path / "poetry.lock").write_text(
         '[[package]]\nname = "sample"\nversion = "3.4.5"\n'
-        'category = "main"\noptional = false\n',
+        '[package.dependencies]\nrequests = "^2.31"\n'
+        '[[package]]\nname = "requests"\nversion = "2.31.0"\n',
         encoding="utf-8",
     )
     graph = scan_repository(tmp_path)
-    locked = next(node for node in graph.nodes if node.type == "locked_dependency")
-    assert locked.label == "sample==3.4.5"
-    assert locked.properties["lockfile"] == "poetry.lock"
-    assert not any(rel.type == "lockfile_depends_on" for rel in graph.relationships)
+    locked = {node.label for node in graph.nodes if node.type == "locked_dependency"}
+    assert locked == {"sample==3.4.5", "requests==2.31.0"}
+    edge = next(rel for rel in graph.relationships if rel.type == "lockfile_depends_on")
+    assert edge.properties["specifier"] == "^2.31"
+    assert edge.provenance[0].evidence_type == "lockfile_dependency"
 
 
 def test_malformed_python_lockfile_is_reported(tmp_path):
