@@ -1,10 +1,8 @@
 """Versioned internal graph contracts. CALM is deliberately not the storage schema."""
 from __future__ import annotations
-
 from datetime import datetime, timezone
 from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
-
 
 class Provenance(BaseModel):
     origin: Literal["source", "declared", "runtime", "imported"] = "source"
@@ -16,7 +14,6 @@ class Provenance(BaseModel):
     evidence_type: str | None = None
     confidence: float | None = Field(default=None, ge=0.0, le=1.0)
 
-
 class GraphNode(BaseModel):
     model_config = ConfigDict(extra="allow")
     id: str
@@ -25,7 +22,6 @@ class GraphNode(BaseModel):
     properties: dict[str, Any] = Field(default_factory=dict)
     provenance: list[Provenance] = Field(default_factory=list)
 
-
 class GraphRelationship(BaseModel):
     id: str
     source_id: str
@@ -33,7 +29,6 @@ class GraphRelationship(BaseModel):
     type: str
     properties: dict[str, Any] = Field(default_factory=dict)
     provenance: list[Provenance] = Field(default_factory=list)
-
 
 class GraphSnapshot(BaseModel):
     graph_id: str
@@ -45,6 +40,12 @@ class GraphSnapshot(BaseModel):
     relationships: list[GraphRelationship]
     warnings: list[str] = Field(default_factory=list)
 
+class ArchitectureProjection(BaseModel):
+    projection_id: str
+    source_snapshot_id: str
+    components: list[GraphNode]
+    relationships: list[GraphRelationship]
+    warnings: list[str] = Field(default_factory=list)
 
 class PolicyFinding(BaseModel):
     rule_id: str
@@ -52,7 +53,6 @@ class PolicyFinding(BaseModel):
     message: str
     subject: str
     evidence: list[Provenance] = Field(default_factory=list)
-
 
 class PolicyResult(BaseModel):
     passed: bool
