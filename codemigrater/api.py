@@ -9,6 +9,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 from codemigrater.discovery.scanner import DiscoveryError, scan_repository
 from codemigrater.architecture.projector import project_architecture
+from codemigrater.calm.exporter import export_calm
 from codemigrater.governance.policy import evaluate_policies, validate_policy_document
 from codemigrater.models import GraphSnapshot
 
@@ -74,6 +75,15 @@ def architecture_project(request: dict) -> dict:
     try:
         graph = GraphSnapshot.model_validate(request["graph"])
         return project_architecture(graph).model_dump(mode="json")
+    except (KeyError, ValueError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+@app.post("/v1/calm/export")
+def calm_export(request: dict) -> dict:
+    try:
+        graph = GraphSnapshot.model_validate(request["graph"])
+        projection = project_architecture(graph)
+        return export_calm(graph, projection)
     except (KeyError, ValueError, TypeError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
