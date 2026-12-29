@@ -67,3 +67,5 @@ The top-level status is:
 - `indeterminate`: evidence is incomplete (for example, a CALM connection lacks runtime evidence or node mapping is incomplete), or drift has warning severity.
 
 Omitted sections are not assessed. This is an aggregation of the existing deterministic checks, not a certification. CALM interface-ID equality is not protocol/schema compatibility, and the report does not infer runtime behavior from static imports.
+
+The same aggregation is available offline through the `codemigrater governance-report GRAPH POLICY` command. Optional flags are `--calm-document`, `--node-mapping`, `--baseline` plus `--current`, `--drift-policy`, `--expect-baseline-snapshot-id`, `--baseline-registry` and `--out`. The command exits with code 0 for pass, 1 for fail and 2 for indeterminate so CI can distinguish a blocking finding from incomplete evidence.
