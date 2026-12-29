@@ -166,7 +166,7 @@ def _manifest_dependencies(root: Path, graph_id: str) -> tuple[list[GraphNode], 
                     # In requirements files, an inline comment is separated by whitespace.
                     if physical_line.lstrip().startswith("#"):
                         continue
-                    uncommented = re.sub(r"\\s+#.*$", "", physical_line).strip()
+                    uncommented = re.sub(r"\s+#.*$", "", physical_line).strip()
                     if not uncommented and not pending:
                         continue
                     continued = uncommented.endswith("\\")
