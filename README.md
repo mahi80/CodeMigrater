@@ -18,26 +18,75 @@ CodeMigrater is an independent architecture-discovery workbench. It scans suppor
 
 ## Architecture
 
-```text
-Source repository (read-only)
-        |
-        v
-Bounded discovery + provenance
-        |
-        +------> Source graph snapshot
-        |                 |
-        v                 v
-Architecture projection  PostgreSQL (authoritative snapshots)
-        |                 |
-        +------> CALM     +------> Gremlin (rebuildable projection)
-        |
-        +------> Governance + security gates
-                         |
-                         v
-                    CI decision
+The diagram below describes the implemented MVP workflow. Dashed boundaries indicate optional or separately configured capabilities. It deliberately distinguishes static source evidence from runtime architecture: CodeMigrater does not infer live service-to-service communication from import statements.
+
+```mermaid
+flowchart TB
+    subgraph Inputs["Inputs and user interfaces"]
+        SRC["Source repository<br/>read-only"]
+        USER["Engineer / CI pipeline"]
+        UI["HTMX dashboard"]
+        CLI["CLI"]
+    end
+
+    subgraph App["CodeMigrater application"]
+        API["FastAPI API"]
+        PIPE["Scan pipeline<br/>bounded orchestration"]
+        DISC["Discovery scanner<br/>Python · Java · JS · TypeScript"]
+        SG["Source graph snapshot<br/>files · imports · unresolved refs<br/>hashes · line provenance"]
+        PROJ["Architecture projector<br/>directory-based heuristic"]
+        AG["Architecture graph<br/>components · evidence links"]
+        CALM["CALM 1.3 exporter / validator<br/>local pinned schema bundle"]
+        SEC["Credential-pattern scanner<br/>redacted findings"]
+        GOV["Deterministic governance<br/>policy evaluation"]
+        RESULT["Scan results and gate decision"]
+    end
+
+    subgraph Persistence["Persistence and graph projection"]
+        PG[("PostgreSQL<br/>authoritative snapshots<br/>evidence and metadata")]
+        GR[("Gremlin Server<br/>rebuildable graph projection")]
+    end
+
+    USER --> UI
+    USER --> CLI
+    UI <--> API
+    CLI --> PIPE
+    API --> PIPE
+    SRC --> DISC
+    PIPE --> DISC
+    DISC --> SG
+    SG --> PROJ
+    PROJ --> AG
+    AG --> CALM
+    SG --> SEC
+    AG --> GOV
+    SEC --> GOV
+    CALM --> RESULT
+    GOV --> RESULT
+    SG --> PG
+    AG --> PG
+    SG -. projection .-> GR
+    AG -. projection .-> GR
+    PG -. rebuild source .-> GR
+    RESULT --> API
+    RESULT --> UI
+
+    classDef primary fill:#e8f1ff,stroke:#3569a8,color:#15263d
+    classDef store fill:#edf7ed,stroke:#49834b,color:#18351a
+    classDef guard fill:#fff4df,stroke:#b17a20,color:#49320c
+    class API,PIPE,DISC,SG,PROJ,AG primary
+    class PG,GR store
+    class SEC,GOV,CALM guard
 ```
 
-PostgreSQL is authoritative. PostgreSQL and Gremlin do not participate in a distributed transaction; Gremlin is rebuildable from persisted snapshots.
+### Architecture boundaries
+
+- **Read-only discovery:** scanned source is treated as data and is never executed. File count and size limits bound work; symlinks are skipped and API roots are restricted by `CODEMIGRATER_ALLOWED_ROOTS`.
+- **Evidence-first modelling:** source relationships retain file/line provenance and content hashes. Unresolved imports remain external references rather than guessed local dependencies.
+- **Heuristic architecture projection:** top-level directory grouping creates logical components and evidence links. It is not proof of deployable service boundaries or runtime connectivity.
+- **Persistence of record:** PostgreSQL is authoritative. Gremlin is a rebuildable traversal projection; writes to the two stores are not a distributed transaction.
+- **CALM boundary:** export is conservative. Static imports are not emitted as runtime `connects` relationships. Validation uses a complete, locally supplied and pinned CALM schema bundle; remote schema retrieval is disabled.
+- **Deterministic controls:** governance policies and credential-pattern checks produce findings and CI gate outcomes. The current credential scanner is not full SAST or SCA.
 
 ## Quick start
 
