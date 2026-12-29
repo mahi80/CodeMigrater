@@ -30,3 +30,51 @@ def test_validation_resolves_only_local_schema_bundle_refs(tmp_path):
     path.write_text(json.dumps(root_schema), encoding="utf-8")
     assert validate_calm_document({"name": "valid"}, path, bundle) == []
     assert validate_calm_document({"name": 123}, path, bundle)
+
+
+def test_validation_fails_closed_on_malformed_bundle_json(tmp_path):
+    pytest.importorskip("jsonschema")
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    (bundle / "broken.json").write_text("{not-json", encoding="utf-8")
+    root = tmp_path / "root.json"
+    root.write_text(json.dumps({
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+    }), encoding="utf-8")
+    with pytest.raises(ValueError, match="Invalid JSON in CALM schema bundle"):
+        validate_calm_document({}, root, bundle)
+
+
+def test_validation_rejects_duplicate_bundle_schema_ids(tmp_path):
+    pytest.importorskip("jsonschema")
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    schema = {
+        "$id": "https://schemas.example.test/shared.json",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "string",
+    }
+    (bundle / "a.json").write_text(json.dumps(schema), encoding="utf-8")
+    (bundle / "b.json").write_text(json.dumps(schema), encoding="utf-8")
+    root = tmp_path / "root.json"
+    root.write_text(json.dumps({
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+    }), encoding="utf-8")
+    with pytest.raises(ValueError, match="Duplicate CALM schema"):
+        validate_calm_document({}, root, bundle)
+
+
+def test_validation_does_not_register_root_schema_twice_when_inside_bundle(tmp_path):
+    pytest.importorskip("jsonschema")
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    root = bundle / "root.json"
+    root.write_text(json.dumps({
+        "$id": "https://schemas.example.test/root.json",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {"name": {"type": "string"}},
+    }), encoding="utf-8")
+    assert validate_calm_document({"name": "valid"}, root, bundle) == []
