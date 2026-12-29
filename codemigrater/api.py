@@ -11,7 +11,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from codemigrater.discovery.scanner import DiscoveryError, scan_repository
 from codemigrater.architecture.projector import project_architecture
 from codemigrater.calm.exporter import export_calm
-from codemigrater.calm.validation import validate_calm_document\nfrom codemigrater.calm.semantics import validate_calm_semantics\nfrom codemigrater.calm.importer import calm_document_to_snapshot
+from codemigrater.calm.validation import validate_calm_document
+from codemigrater.calm.semantics import validate_calm_semantics
+from codemigrater.calm.importer import calm_document_to_snapshot
+from codemigrater.architecture.compliance import compare_with_calm_baseline\nfrom codemigrater.calm.semantics import validate_calm_semantics\nfrom codemigrater.calm.importer import calm_document_to_snapshot
 from codemigrater.security.secrets import scan_secrets
 from codemigrater.governance.policy import evaluate_policies, validate_policy_document
 from codemigrater.models import GraphSnapshot
@@ -40,6 +43,11 @@ class SecurityScanRequest(StrictRequest):
     root: str = Field(min_length=1, max_length=4096)
     max_files: int = Field(default=10000, ge=1, le=10000)
     max_file_bytes: int = Field(default=1000000, ge=1, le=5000000)
+
+class CalmCompareRequest(StrictRequest):
+    graph: dict
+    calm_document: dict
+    node_mapping: dict[str, str] = Field(default_factory=dict)
 
 class CalmValidateRequest(StrictRequest):
     document: dict
@@ -139,6 +147,16 @@ def calm_import(request: CalmValidateRequest) -> dict:
     except (KeyError, ValueError, TypeError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+@app.post("/v1/calm/compare")
+def calm_compare(request: CalmCompareRequest) -> dict:
+    """Compare a discovered graph with a CALM baseline using explicit identity mapping."""
+    try:
+        discovered = GraphSnapshot.model_validate(request.graph)
+        baseline = calm_document_to_snapshot(request.calm_document)
+        return compare_with_calm_baseline(discovered, baseline, request.node_mapping)
+    except (KeyError, ValueError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
 @app.post("/v1/calm/validate")
 def calm_validate(request: CalmValidateRequest) -> dict:
     try:
@@ -152,8 +170,12 @@ def calm_validate(request: CalmValidateRequest) -> dict:
         bundle_path = Path(bundle_value).expanduser().resolve(strict=True) if bundle_value else None
         if bundle_path and not _allowed(bundle_path):
             raise HTTPException(status_code=403, detail="CALM schema bundle is outside configured allowed roots")
-        errors = validate_calm_document(request.document, schema_path, bundle_path)
-        return {"valid": not errors, "errors": errors, "schema": str(schema_path)}
+        schema_errors = validate_calm_document(request.document, schema_path, bundle_path)
+        semantic_errors = validate_calm_semantics(request.document)
+        errors = schema_errors + semantic_errors
+        return {"valid": not errors, "errors": errors,
+                "schema_errors": schema_errors, "semantic_errors": semantic_errors,
+                "schema": str(schema_path)}
     except HTTPException:
         raise
     except (KeyError, OSError, ValueError, TypeError) as exc:
