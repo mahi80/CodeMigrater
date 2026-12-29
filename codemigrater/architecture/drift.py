@@ -128,6 +128,17 @@ def classify_drift(report: dict[str, Any], policy: dict[str, Any] | None = None)
     rules = policy.get("drift_rules", [])
     if not isinstance(rules, list):
         raise ValueError("drift_rules must be an array")
+    for index, rule in enumerate(rules):
+        if not isinstance(rule, dict) or not rule.get("id"):
+            raise ValueError(f"drift_rules[{index}] requires an id")
+        if rule.get("entity_kind") not in {"nodes", "relationships", "any"}:
+            raise ValueError(f"drift rule {rule.get('id')} has invalid entity_kind")
+        if rule.get("change_kind") not in {"added", "removed", "changed", "any"}:
+            raise ValueError(f"drift rule {rule.get('id')} has invalid change_kind")
+        if rule.get("severity", "warning") not in {"info", "warning", "error", "critical"}:
+            raise ValueError(f"drift rule {rule.get('id')} has invalid severity")
+        if rule.get("entity_type") is not None and not isinstance(rule["entity_type"], str):
+            raise ValueError(f"drift rule {rule.get('id')} entity_type must be a string")
 
     classified = 0
     for entity_kind in ("nodes", "relationships"):
