@@ -320,6 +320,11 @@ def test_javascript_ast_imports_static_reexports_dynamic_and_require(tmp_path):
     assert sum(rel.properties["specifier"] == "./helper.js" for rel in edges) == 2
     assert all(rel.provenance[0].evidence_type == "javascript_typescript_ast_import"
                for rel in edges)
+    helper_edges = [rel for rel in edges if rel.properties["specifier"] == "./helper.js"]
+    binding_records = [binding for edge in helper_edges
+                       for binding in edge.properties.get("bindings", [])]
+    assert {"kind": "default_import", "imported": "default", "local": "value"} in binding_records
+    assert {"kind": "export_specifier", "imported": "value", "local": "renamed"} in binding_records
 
 
 def test_typescript_and_tsx_ast_imports_include_reexports_and_jsx(tmp_path):
