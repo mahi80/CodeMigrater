@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from codemigrater.discovery.scanner import DiscoveryError, scan_repository
 from codemigrater.architecture.projector import project_architecture
 from codemigrater.calm.exporter import export_calm
+from codemigrater.calm.validation import validate_calm_document
 from codemigrater.governance.policy import evaluate_policies, validate_policy_document
 from codemigrater.models import GraphSnapshot
 
@@ -85,6 +86,26 @@ def calm_export(request: dict) -> dict:
         projection = project_architecture(graph)
         return export_calm(graph, projection)
     except (KeyError, ValueError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+@app.post("/v1/calm/validate")
+def calm_validate(request: dict) -> dict:
+    try:
+        schema_value = request.get("schema_path") or os.getenv("CODEMIGRATER_CALM_SCHEMA")
+        if not schema_value:
+            raise HTTPException(status_code=503, detail="Set CODEMIGRATER_CALM_SCHEMA or provide schema_path")
+        schema_path = Path(schema_value).expanduser().resolve(strict=True)
+        if not _allowed(schema_path):
+            raise HTTPException(status_code=403, detail="CALM schema path is outside configured allowed roots")
+        bundle_value = request.get("schema_bundle_dir") or os.getenv("CODEMIGRATER_CALM_SCHEMA_BUNDLE")
+        bundle_path = Path(bundle_value).expanduser().resolve(strict=True) if bundle_value else None
+        if bundle_path and not _allowed(bundle_path):
+            raise HTTPException(status_code=403, detail="CALM schema bundle is outside configured allowed roots")
+        errors = validate_calm_document(request["document"], schema_path, bundle_path)
+        return {"valid": not errors, "errors": errors, "schema": str(schema_path)}
+    except HTTPException:
+        raise
+    except (KeyError, OSError, ValueError, TypeError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 @app.post("/v1/governance/evaluate")
