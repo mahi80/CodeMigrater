@@ -55,3 +55,14 @@ codemigrater drift baseline.json current.json \
 The registry must contain exactly one matching `graph_id` and `snapshot_id`, a non-empty `approved_by`, and an ISO-8601 `approved_at`. The report carries the approval metadata. The checked-in example is illustrative; production teams must maintain the registry through their own reviewed change-control process. This local file is not a distributed approval service or tamper-proof audit ledger.
 
 Example: [`examples/baseline-registry.json`](../examples/baseline-registry.json).
+
+## Consolidated governance report
+
+`POST /v1/governance/report` combines the deterministic architecture-policy evaluation with optional CALM baseline comparison and optional snapshot drift analysis. The request requires `graph` and `policy`; CALM comparison is enabled by supplying `calm_document` and its explicit `node_mapping`; drift analysis is enabled by supplying both `baseline` and `current`. Drift options include `drift_policy`, `expected_baseline_snapshot_id` and `baseline_registry`.
+
+The top-level status is:
+- `pass`: every supplied check completed without blocking findings.
+- `fail`: at least one supplied check produced an explicit blocking finding (policy error/critical, explicit CALM interface-ID mismatch, or drift error/critical).
+- `indeterminate`: evidence is incomplete (for example, a CALM connection lacks runtime evidence or node mapping is incomplete), or drift has warning severity.
+
+Omitted sections are not assessed. This is an aggregation of the existing deterministic checks, not a certification. CALM interface-ID equality is not protocol/schema compatibility, and the report does not infer runtime behavior from static imports.
