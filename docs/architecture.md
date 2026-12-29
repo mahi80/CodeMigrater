@@ -6,8 +6,8 @@ CodeMigrater is an independently deployable application. It borrows patterns and
 
 ## Logical pipeline
 
-1. **Discovery** reads source files without executing them and records file-level import evidence.
-2. **Source graph** stores file nodes, external dependency observations, relationships, line provenance and content-addressed snapshots.
+1. **Discovery** reads source files and supported dependency manifests without executing source or build tooling. Python imports use the standard-library AST parser when syntax is valid; Java, JavaScript and TypeScript imports remain pattern-based. Manifest evidence currently covers `pyproject.toml`, `requirements.txt`, `package.json`, Maven `pom.xml`, and basic Gradle dependency declarations.
+2. **Source graph** stores file nodes, external import observations, declared dependency nodes, manifest-to-dependency relationships, provenance and content-addressed snapshots. Manifest constraints are declarations, not resolved versions; transitive dependency graphs are not inferred.
 3. **Architecture projection** aggregates files by top-level directory into logical components. It preserves links to source-file IDs and dependency evidence. This grouping is explicitly heuristic and is not presented as proof of deployable service boundaries.
 4. **CALM adapter** validates documents against an explicitly supplied CALM schema. Complete CALM import/export mapping is planned after the official schema version and fixture set are pinned.
 5. **Graph persistence** stores durable snapshot payloads and normalized rows in PostgreSQL, and projects nodes/edges into a Gremlin graph for traversal. PostgreSQL is the durable record; Gremlin is rebuildable. These writes are not a distributed transaction.
@@ -39,4 +39,4 @@ The current root-path repository identity is stable within a workspace, but not 
 
 ## Current limitations
 
-The initial scanner uses conservative language-specific import patterns. It does not resolve all package managers, dynamic imports, reflection, generated code, runtime traffic or deployment topology. Architecture discovery must report these limits rather than infer certainty.
+The scanner uses Python AST for valid Python syntax and regex fallback for invalid Python files; Java, JavaScript and TypeScript imports still use conservative patterns. Manifest discovery currently reads only common top-level files and does not parse all workspace/lockfile formats, resolve transitive dependencies or identify actual installed versions. It does not resolve all dynamic imports, reflection, generated code, runtime traffic or deployment topology. Architecture discovery must report these limits rather than infer certainty.
