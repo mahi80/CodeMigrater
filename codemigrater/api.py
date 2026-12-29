@@ -14,7 +14,7 @@ from codemigrater.calm.exporter import export_calm
 from codemigrater.calm.validation import validate_calm_document
 from codemigrater.calm.semantics import validate_calm_semantics
 from codemigrater.calm.importer import calm_document_to_snapshot
-from codemigrater.architecture.compliance import compare_with_calm_baseline\nfrom codemigrater.calm.semantics import validate_calm_semantics\nfrom codemigrater.calm.importer import calm_document_to_snapshot
+from codemigrater.architecture.compliance import compare_with_calm_baseline
 from codemigrater.security.secrets import scan_secrets
 from codemigrater.governance.policy import evaluate_policies, validate_policy_document
 from codemigrater.models import GraphSnapshot
