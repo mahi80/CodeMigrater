@@ -6,6 +6,37 @@ from typing import Any
 from codemigrater.models import GraphSnapshot
 
 
+def _canonical_contract(value: Any) -> str:
+    """Canonical JSON identity for an opaque interface contract payload."""
+    import json
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def _interface_contract_status(
+    calm_node: Any,
+    interface_ids: set[str],
+    runtime_contracts: Any,
+) -> str:
+    """Compare complete opaque interface declarations only when both sides exist."""
+    if not interface_ids:
+        return "not_requested"
+    if not isinstance(runtime_contracts, dict):
+        return "contract_evidence_missing"
+    declared = {
+        item.get("unique-id"): item
+        for item in calm_node.properties.get("calm_document", {}).get("interfaces", [])
+        if isinstance(item, dict) and isinstance(item.get("unique-id"), str)
+    }
+    for interface_id in sorted(interface_ids):
+        expected = declared.get(interface_id)
+        observed = runtime_contracts.get(interface_id)
+        if expected is None or observed is None:
+            return "contract_evidence_missing"
+        if _canonical_contract(expected) != _canonical_contract(observed):
+            return "contract_mismatch"
+    return "contract_match"
+
+
 def compare_with_calm_baseline(
     discovered: GraphSnapshot,
     baseline: GraphSnapshot,
@@ -77,6 +108,8 @@ def compare_with_calm_baseline(
         required_source = set(details["source"].get("interfaces", []))
         required_destination = set(details["destination"].get("interfaces", []))
         interface_status = "not_evaluable_unmapped"
+        source_contract_status = "not_evaluable_unmapped"
+        destination_contract_status = "not_evaluable_unmapped"
         matched_evidence_id = None
         if not source_discovered or not destination_discovered:
             status = "not_evaluable_unmapped"
@@ -86,6 +119,8 @@ def compare_with_calm_baseline(
         else:
             status = "runtime_evidence_found"
             interface_status = "interface_evidence_missing"
+            source_contract_status = "contract_evidence_missing"
+            destination_contract_status = "contract_evidence_missing"
             for candidate in runtime_matches:
                 source_interfaces = candidate.properties.get("source_interfaces")
                 destination_interfaces = candidate.properties.get("destination_interfaces")
@@ -94,6 +129,14 @@ def compare_with_calm_baseline(
                 matched_evidence_id = candidate.id
                 if required_source.issubset(set(source_interfaces)) and required_destination.issubset(set(destination_interfaces)):
                     interface_status = "declared_interface_ids_match"
+                    source_contract_status = _interface_contract_status(
+                        calm_nodes[source_calm], required_source,
+                        candidate.properties.get("source_interface_contracts"),
+                    )
+                    destination_contract_status = _interface_contract_status(
+                        calm_nodes[destination_calm], required_destination,
+                        candidate.properties.get("destination_interface_contracts"),
+                    )
                     break
                 interface_status = "declared_interface_ids_mismatch"
         expected_connections.append({
@@ -104,6 +147,8 @@ def compare_with_calm_baseline(
             "destination_discovered_id": destination_discovered,
             "status": status,
             "interface_status": interface_status,
+            "source_contract_status": source_contract_status,
+            "destination_contract_status": destination_contract_status,
             "matched_runtime_relationship_id": matched_evidence_id,
             "required_interfaces": {
                 "source": details["source"].get("interfaces", []),
@@ -122,6 +167,8 @@ def compare_with_calm_baseline(
         "interface_verified_connections": sum(item["interface_status"] == "declared_interface_ids_match" for item in expected_connections),
         "interface_mismatches": sum(item["interface_status"] == "declared_interface_ids_mismatch" for item in expected_connections),
         "interface_evidence_missing": sum(item["interface_status"] == "interface_evidence_missing" for item in expected_connections),
+        "contract_mismatches": sum("contract_mismatch" in {item["source_contract_status"], item["destination_contract_status"]} for item in expected_connections),
+        "contract_evidence_missing": sum("contract_evidence_missing" in {item["source_contract_status"], item["destination_contract_status"]} for item in expected_connections),
     }
     return {
         "report_version": "1.0.0",
@@ -137,7 +184,8 @@ def compare_with_calm_baseline(
             "Node identity matching requires an explicit caller-supplied mapping; labels are not used as identity.",
             "Static imports and inferred dependencies do not prove runtime connectivity.",
             "Only relationships with provenance origin 'runtime' can satisfy a CALM connects expectation.",
-            "Interface IDs are compared only when runtime relationship properties explicitly carry source_interfaces and destination_interfaces; matching IDs do not prove protocol or schema compatibility.",
+            "Interface IDs are compared only when runtime relationship properties explicitly carry source_interfaces and destination_interfaces.",
+            "Opaque interface contracts are compared only when runtime relationship properties carry complete source_interface_contracts and destination_interface_contracts maps keyed by interface ID; equality is exact canonical JSON equality, not semantic protocol compatibility.",
             "This report is evidence comparison, not full CALM compliance certification.",
         ],
     }
