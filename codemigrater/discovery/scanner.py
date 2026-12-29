@@ -8,6 +8,8 @@ import re
 import tomllib
 
 import tree_sitter_java
+import tree_sitter_javascript
+import tree_sitter_typescript
 from tree_sitter import Language, Parser
 from pathlib import Path
 from typing import Iterable
@@ -84,6 +86,49 @@ def _java_imports(content: str) -> tuple[list[tuple[str, int]], bool]:
             if match:
                 specifier = ("static " if match.group(1) else "") + match.group(2)
                 imports.append((specifier, node.start_point[0] + 1))
+        for child in node.children:
+            visit(child)
+
+    visit(tree.root_node)
+    return sorted(imports, key=lambda item: item[1]), tree.root_node.has_error
+
+
+
+def _javascript_typescript_imports(
+    content: str, language_name: str
+) -> tuple[list[tuple[str, int]], bool]:
+    """Extract static and literal dynamic module references from JS/TS AST nodes."""
+    if language_name == "typescript":
+        grammar = tree_sitter_typescript.language_typescript()
+    else:
+        grammar = tree_sitter_javascript.language()
+    parser = Parser(Language(grammar))
+    tree = parser.parse(content.encode("utf-8"))
+    imports: list[tuple[str, int]] = []
+    seen: set[tuple[str, int]] = set()
+
+    def add_source(node) -> None:
+        if node is None or node.type not in {"string", "string_literal"}:
+            return
+        raw = node.text.decode("utf-8", errors="replace")
+        if len(raw) >= 2 and raw[0] in {"'", '"'} and raw[-1] == raw[0]:
+            specifier = raw[1:-1]
+            record = (specifier, node.start_point[0] + 1)
+            if specifier and record not in seen:
+                seen.add(record)
+                imports.append(record)
+
+    def visit(node) -> None:
+        if node.type in {"import_statement", "export_statement"}:
+            add_source(node.child_by_field_name("source"))
+        elif node.type == "call_expression":
+            function = node.child_by_field_name("function")
+            if function is not None and function.type == "identifier":
+                name = function.text.decode("utf-8", errors="replace")
+                if name in {"import", "require"}:
+                    arguments = node.child_by_field_name("arguments")
+                    if arguments is not None and arguments.named_children:
+                        add_source(arguments.named_children[0])
         for child in node.children:
             visit(child)
 
@@ -411,6 +456,11 @@ def scan_repository(root_path: str | Path, *, max_files: int = 5000,
             import_records.extend((path, specifier, line) for specifier, line in java_imports)
             if has_errors:
                 warnings.append(f"Java AST parsing reported syntax errors; partial imports retained: {rel}")
+        elif language in {"javascript", "typescript"}:
+            js_imports, has_errors = _javascript_typescript_imports(content, language)
+            import_records.extend((path, specifier, line) for specifier, line in js_imports)
+            if has_errors:
+                warnings.append(f"{language.title()} AST parsing reported syntax errors; partial imports retained: {rel}")
         else:
             for pattern in IMPORT_PATTERNS[language]:
                 for match in pattern.finditer(content):
@@ -453,7 +503,7 @@ def scan_repository(root_path: str | Path, *, max_files: int = 5000,
             type="imports" if target_id else "references_external",
             properties={"specifier": specifier, "resolved": bool(target_id)},
             provenance=[Provenance(file_path=relative_paths[source_path], line=line,
-                                   evidence_type=("java_ast_import" if source_path.suffix.lower() == ".java" else "static_import_pattern"), confidence=(1.0 if source_path.suffix.lower() == ".java" else 0.85))]))
+                                   evidence_type=("java_ast_import" if source_path.suffix.lower() == ".java" else "javascript_typescript_ast_import" if source_path.suffix.lower() in {".js", ".jsx", ".ts", ".tsx"} else "static_import_pattern"), confidence=(1.0 if source_path.suffix.lower() in {".java", ".js", ".jsx", ".ts", ".tsx"} else 0.85))]))
         if not target_id:
             external_id = "external:" + graph_id + ":" + hashlib.sha256(specifier.encode()).hexdigest()[:20]
             if not any(n.id == external_id for n in nodes):
