@@ -27,6 +27,7 @@ codemigrater = ["templates/*.html"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+markers = ["integration: requires an external integration service"]
 
 [tool.ruff]
 line-length = 100
