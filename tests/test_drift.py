@@ -98,3 +98,18 @@ def test_drift_classification_rejects_non_array_rules():
     report = compare_snapshots(make_snapshot("base", [], []), make_snapshot("head", [], []))
     with pytest.raises(ValueError, match="drift_rules"):
         classify_drift(report, {"drift_rules": {}})
+
+
+def test_drift_changed_record_retains_before_and_after_states_for_policy():
+    from codemigrater.architecture.drift import classify_drift
+    baseline = make_snapshot("base", [GraphNode(id="a", type="service", label="A")], [])
+    current = make_snapshot("head", [GraphNode(id="a", type="service", label="B")], [])
+    report = compare_snapshots(baseline, current)
+    changed = report["nodes"]["changed"][0]
+    assert changed["before_state"]["label"] == "A"
+    assert changed["after_state"]["label"] == "B"
+    classified = classify_drift(report, {"drift_rules": [{
+        "id": "svc-change", "entity_kind": "nodes", "change_kind": "changed",
+        "entity_type": "service", "severity": "warning",
+    }]})
+    assert classified["nodes"]["changed"][0]["severity_rule"] == "svc-change"
