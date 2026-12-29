@@ -31,11 +31,6 @@ jobs:
         image: tinkerpop/gremlin-server:3.7.3
         ports:
           - 8182:8182
-        options: >-
-          --health-cmd "bash -c '</dev/tcp/127.0.0.1/8182'"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
