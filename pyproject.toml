@@ -7,15 +7,8 @@ name = "codemigrater"
 version = "0.1.0"
 description = "Architecture discovery, CALM validation and governed code modernization"
 requires-python = ">=3.11"
-dependencies = [
-  "fastapi>=0.115",
-  "uvicorn[standard]>=0.30",
-  "pydantic>=2.7",
-  "jinja2>=3.1",
-  "python-multipart>=0.0.9",
-  "psycopg[binary]>=3.2",
-  "gremlinpython>=3.7,<4"
-]
+dependencies = ["fastapi>=0.115", "uvicorn[standard]>=0.30", "pydantic>=2.7",
+ "jinja2>=3.1", "python-multipart>=0.0.9", "psycopg[binary]>=3.2", "gremlinpython>=3.7,<4"]
 
 [project.optional-dependencies]
 calm = ["jsonschema>=4.22"]
