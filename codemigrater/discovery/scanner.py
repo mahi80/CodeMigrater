@@ -82,6 +82,7 @@ def _manifest_dependencies(root: Path, graph_id: str) -> tuple[list[GraphNode], 
                 continue
             raw = manifest.read_text(encoding="utf-8", errors="strict")
             declarations: list[tuple[str, str, str]] = []
+            npm_root_dependencies: list[tuple[str, str, str]] = []
             if manifest.name == "pyproject.toml":
                 data = tomllib.loads(raw)
                 project = data.get("project", {})
@@ -179,6 +180,19 @@ def _manifest_dependencies(root: Path, graph_id: str) -> tuple[list[GraphNode], 
                 if not isinstance(packages, dict):
                     raise ValueError("package-lock packages section must be an object")
                 locked_packages: dict[str, dict] = {}
+                root_package = packages.get("", {})
+                if isinstance(root_package, dict):
+                    for section, scope in (("dependencies", "runtime"),
+                                           ("devDependencies", "dev"),
+                                           ("optionalDependencies", "optional"),
+                                           ("peerDependencies", "peer")):
+                        values = root_package.get(section, {})
+                        if isinstance(values, dict):
+                            npm_root_dependencies.extend(
+                                (name, constraint, scope)
+                                for name, constraint in values.items()
+                                if isinstance(name, str) and isinstance(constraint, str)
+                            )
                 for package_path, package in packages.items():
                     if not package_path or not isinstance(package, dict):
                         continue
@@ -258,6 +272,27 @@ def _manifest_dependencies(root: Path, graph_id: str) -> tuple[list[GraphNode], 
                 provenance=[Provenance(file_path=manifest.relative_to(root).as_posix(),
                                        evidence_type="dependency_manifest", confidence=1.0)],
             ))
+            if manifest.name == "package-lock.json":
+                for dependency_name, constraint, scope in npm_root_dependencies:
+                    child_path = "node_modules/" + dependency_name
+                    child_package = locked_packages.get(child_path)
+                    if not isinstance(child_package, dict) or not isinstance(child_package.get("version"), str):
+                        continue
+                    child_id = "locked-dependency:" + hashlib.sha256(
+                        f"npm|{child_path}|{child_package['version']}".encode()
+                    ).hexdigest()[:20]
+                    relationships.append(GraphRelationship(
+                        id="rel:" + hashlib.sha256(
+                            f"{source_id}|{child_id}|root|{scope}".encode()
+                        ).hexdigest()[:24],
+                        source_id=source_id, target_id=child_id, type="lockfile_depends_on",
+                        properties={"evidence": manifest.name, "specifier": constraint,
+                                    "scope": scope, "dependency_origin": "root_manifest"},
+                        provenance=[Provenance(
+                            file_path=manifest.relative_to(root).as_posix(),
+                            evidence_type="lockfile_root_dependency", confidence=1.0
+                        )],
+                    ))
             for ecosystem, declaration, scope in declarations:
                 dep_id = "declared-dependency:" + hashlib.sha256(
                     f"{ecosystem}|{declaration}".encode()
