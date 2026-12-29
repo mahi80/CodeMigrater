@@ -130,7 +130,7 @@ Compare two snapshots and produce an evidence-linked architecture drift report:
 codemigrater drift baseline.json current.json --out drift-report.json
 ```
 
-See [docs/storage.md](docs/storage.md) for report semantics and limitations.
+See [docs/storage.md](docs/storage.md) for report semantics and limitations, and [docs/governance.md](docs/governance.md) for rule configuration and evidence interpretation.
 
 
 Rebuild the current Gremlin projection from the latest durable PostgreSQL snapshots:
