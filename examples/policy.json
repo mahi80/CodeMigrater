@@ -1,0 +1,21 @@
+{
+  "rules": [
+    {
+      "id": "SEC-EXT-001",
+      "kind": "forbid_external_dependency",
+      "severity": "error",
+      "prefixes": ["unsafe-package"]
+    },
+    {
+      "id": "PROC-TEST-001",
+      "kind": "require_tests",
+      "severity": "error"
+    },
+    {
+      "id": "PROC-SIZE-001",
+      "kind": "max_source_files",
+      "severity": "warning",
+      "maximum": 500
+    }
+  ]
+}
