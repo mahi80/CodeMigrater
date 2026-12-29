@@ -1,10 +1,10 @@
 import json
 import pytest
-from codemigrater.calm.validation import validate_calm_document, CalmValidationUnavailable
+from codemigrater.calm.validation import validate_calm_document
 
 
 def test_validation_uses_supplied_schema(tmp_path):
-    jsonschema = pytest.importorskip("jsonschema")
+    pytest.importorskip("jsonschema")
     schema = {"$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "object", "required": ["name"],
               "properties": {"name": {"type": "string"}}}
