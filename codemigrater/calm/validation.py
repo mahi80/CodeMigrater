@@ -11,7 +11,7 @@ class CalmValidationUnavailable(RuntimeError):
 def validate_calm_document(document: dict, schema_path: str | Path,
                            schema_bundle_dir: str | Path | None = None) -> list[str]:
     try:
-        from jsonschema import Draft202012Validator
+        from jsonschema import Draft202012Validator, validators
         from referencing import Registry, Resource
     except ImportError as exc:
         raise CalmValidationUnavailable(
@@ -51,10 +51,14 @@ def validate_calm_document(document: dict, schema_path: str | Path,
                     raise ValueError(f"Duplicate CALM schema $id in bundle: {schema_id}")
                 registered_ids.add(schema_id)
                 try:
-                    Resource.from_contents(resource_doc)
+                    resource_validator = validators.validator_for(
+                        resource_doc, default=Draft202012Validator
+                    )
+                    resource_validator.check_schema(resource_doc)
+                    resource = Resource.from_contents(resource_doc)
                 except Exception as exc:
                     raise ValueError(f"Invalid CALM schema resource: {candidate.name}") from exc
-                registry = registry.with_resource(schema_id, Resource.from_contents(resource_doc))
+                registry = registry.with_resource(schema_id, resource)
     if root_id is not None:
         if root_id in registered_ids:
             raise ValueError(f"Root CALM schema $id is duplicated in bundle: {root_id}")
