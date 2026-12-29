@@ -42,7 +42,7 @@ def main() -> None:
             report = classify_drift(report, policy)
         rendered = json.dumps(report, indent=2, sort_keys=True)
         if args.out:
-            Path(args.out).write_text(rendered + "\\n", encoding="utf-8")
+            Path(args.out).write_text(rendered + "\n", encoding="utf-8")
         else:
             print(rendered)
         raise SystemExit(0)
