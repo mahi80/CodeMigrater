@@ -1,4 +1,5 @@
 import os
+import time
 import pytest
 from codemigrater.models import GraphNode, GraphRelationship, GraphSnapshot, Provenance
 from codemigrater.storage.postgres import PostgresSnapshotStore
@@ -53,11 +54,21 @@ def test_gremlin_projects_snapshot_vertices_and_edges():
     from gremlin_python.driver.client import Client
 
     snapshot = sample_snapshot()
-    store = GremlinSnapshotStore(endpoint)
-    try:
-        store.write_snapshot(snapshot)
-    finally:
-        store.close()
+    deadline = time.monotonic() + 90
+    last_error = None
+    while time.monotonic() < deadline:
+        store = GremlinSnapshotStore(endpoint)
+        try:
+            store.write_snapshot(snapshot)
+            last_error = None
+            break
+        except Exception as exc:
+            last_error = exc
+            time.sleep(2)
+        finally:
+            store.close()
+    if last_error is not None:
+        raise last_error
     client = Client(endpoint, "g")
     try:
         count = client.submit(
