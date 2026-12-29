@@ -70,7 +70,7 @@ def _manifest_dependencies(root: Path, graph_id: str) -> tuple[list[GraphNode], 
     relationships: list[GraphRelationship] = []
     warnings: list[str] = []
     manifests = [root / name for name in (
-        "pyproject.toml", "uv.lock", "poetry.lock", "package.json", "pom.xml", "build.gradle", "build.gradle.kts"
+        "pyproject.toml", "uv.lock", "poetry.lock", "package.json", "package-lock.json", "pom.xml", "build.gradle", "build.gradle.kts"
     )]
     manifests.extend(sorted(root.glob("requirements*.txt")))
     for manifest in manifests:
@@ -173,6 +173,65 @@ def _manifest_dependencies(root: Path, graph_id: str) -> tuple[list[GraphNode], 
                         declarations.extend(("npm", f"{name}@{version}", kind)
                                             for name, version in values.items()
                                             if isinstance(version, str))
+            elif manifest.name == "package-lock.json":
+                data = json.loads(raw)
+                packages = data.get("packages", {})
+                if not isinstance(packages, dict):
+                    raise ValueError("package-lock packages section must be an object")
+                locked_packages: dict[str, dict] = {}
+                for package_path, package in packages.items():
+                    if not package_path or not isinstance(package, dict):
+                        continue
+                    name, version = package.get("name"), package.get("version")
+                    if not isinstance(name, str):
+                        name = package_path.rsplit("node_modules/", 1)[-1]
+                    if not isinstance(version, str):
+                        continue
+                    package_id = "locked-dependency:" + hashlib.sha256(
+                        f"npm|{package_path}|{version}".encode()
+                    ).hexdigest()[:20]
+                    locked_packages[package_path] = package
+                    nodes.append(GraphNode(
+                        id=package_id, type="locked_dependency", label=f"{name}@{version}",
+                        properties={"ecosystem": "npm", "name": name, "version": version,
+                                    "lockfile": manifest.name, "package_path": package_path,
+                                    "dev": bool(package.get("dev", False)),
+                                    "optional": bool(package.get("optional", False))},
+                        provenance=[Provenance(file_path=manifest.relative_to(root).as_posix(),
+                                               evidence_type="lockfile_package", confidence=1.0)],
+                    ))
+                for package_path, package in locked_packages.items():
+                    dependencies = package.get("dependencies", {})
+                    if not isinstance(dependencies, dict):
+                        continue
+                    parent_version = package.get("version")
+                    parent_name = package.get("name") or package_path.rsplit("node_modules/", 1)[-1]
+                    parent_id = "locked-dependency:" + hashlib.sha256(
+                        f"npm|{package_path}|{parent_version}".encode()
+                    ).hexdigest()[:20]
+                    for dependency_name, constraint in dependencies.items():
+                        if not isinstance(dependency_name, str):
+                            continue
+                        candidates = [
+                            path for path in locked_packages
+                            if path.endswith("node_modules/" + dependency_name)
+                            or path == "node_modules/" + dependency_name
+                        ]
+                        if len(candidates) != 1:
+                            continue
+                        child_path = candidates[0]
+                        child_package = locked_packages[child_path]
+                        child_version = child_package.get("version")
+                        child_id = "locked-dependency:" + hashlib.sha256(
+                            f"npm|{child_path}|{child_version}".encode()
+                        ).hexdigest()[:20]
+                        relationships.append(GraphRelationship(
+                            id="rel:" + hashlib.sha256(f"{parent_id}|{child_id}".encode()).hexdigest()[:24],
+                            source_id=parent_id, target_id=child_id, type="lockfile_depends_on",
+                            properties={"evidence": manifest.name, "specifier": constraint},
+                            provenance=[Provenance(file_path=manifest.relative_to(root).as_posix(),
+                                                   evidence_type="lockfile_dependency", confidence=1.0)],
+                        ))
             elif manifest.name == "pom.xml":
                 import xml.etree.ElementTree as ET
                 document = ET.fromstring(raw)
