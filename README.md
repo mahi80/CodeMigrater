@@ -16,7 +16,7 @@ CodeMigrater is an independent architecture-discovery workbench. It scans suppor
 - PostgreSQL snapshot/evidence store and graph-scoped Gremlin projection, with a PostgreSQL-backed Gremlin reconciliation CLI.
 - CALM document import preserving node, relationship, metadata and extension payloads in an internal graph representation.
 - CALM baseline comparison using explicit identity mappings; runtime connectivity requires runtime-provenance evidence.
-- Interface-ID evidence comparison and policy-classified architecture drift reports.
+- Interface-ID evidence comparison, optional exact opaque interface-contract payload comparison, and policy-classified architecture drift reports.
 - Optional approved-baseline registry checks with exact graph/snapshot identity and approval metadata.
 - Consolidated governance report with explicit pass/fail/indeterminate semantics; missing runtime evidence never becomes a pass.
 - CI: lint, unit/API tests, PostgreSQL integration, repository policy gate and secret scanning. Gremlin adapter contract tests run in CI; live Gremlin server smoke testing remains a local/integration-environment check.
